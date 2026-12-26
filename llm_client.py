@@ -2,7 +2,7 @@ import json
 import os
 import time
 import requests
-from core import model_router, prompt_manager
+from core import fallback, model_router, prompt_manager
 from monitoring import metrics
 from prompts import TEACHER_SYSTEM_PROMPT
 
@@ -21,7 +21,7 @@ class LLMClient:
 
     def warm_up(self) -> None:
         """Charge le modèle Ollama en mémoire avant la première question."""
-        if self.provider == "openai":
+        if self.provider in ("openai", "auto"):
             return
         try:
             self.session.post(
@@ -34,6 +34,9 @@ class LLMClient:
 
     def stream_teacher(self, history: list[dict]):
         """Produit la réponse morceau par morceau."""
+        if self.provider == "auto":
+            yield from fallback.stream(self, history)
+            return
         system = TEACHER_SYSTEM_PROMPT + prompt_manager.instructions(history)
         messages = [{"role": "system", "content": system}, *prompt_manager.localize(history)]
         openai = self.provider == "openai"
@@ -75,6 +78,8 @@ class LLMClient:
                     metrics.record(model, first, time.perf_counter() - start, data)
 
     def ask_teacher(self, history: list[dict]) -> str:
+        if self.provider == "auto":
+            return "".join(fallback.stream(self, history))
         system = TEACHER_SYSTEM_PROMPT + prompt_manager.instructions(history)
         messages = [{"role": "system", "content": system}, *prompt_manager.localize(history)]
 
