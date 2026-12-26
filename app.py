@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, request, stream_with_context
 from flask_cors import CORS
 from llm_client import LLMClient
+import config
 from core import context_manager
 from api.file_routes import files_api
 from api.code_routes import code_api
@@ -23,10 +24,15 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 app = Flask(__name__)
 CORS(app)
 llm = LLMClient()
-# La mémoire a besoin d'un disque permanent : désactivée en ligne (Vercel)
-if not os.getenv("VERCEL") and os.getenv("MEMORY_ENABLED") != "0":
-    from memory.api import register
-    register(app, llm)
+# En ligne, ~/.kerai devient /tmp/.kerai (temporaire). MEMORY_ENABLED=0 coupe la mémoire.
+if config.SERVERLESS:
+    os.environ["HOME"] = "/tmp"
+if os.getenv("MEMORY_ENABLED") != "0":
+    try:
+        from memory.api import register
+        register(app, llm)
+    except Exception:  # le chat doit fonctionner même sans mémoire
+        logging.exception("Mémoire désactivée")
 app.register_blueprint(files_api)
 app.register_blueprint(code_api)
 app.register_blueprint(diag_api)
@@ -97,7 +103,7 @@ def chat_stream():
     )
 
 
-EXPORT_DIR = Path(__file__).resolve().parent / "exports"
+EXPORT_DIR = Path("/tmp/exports") if config.SERVERLESS else Path(__file__).resolve().parent / "exports"
 ALLOWED_EXTS = {".docx", ".xlsx", ".pptx", ".pdf"}
 
 

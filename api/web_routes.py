@@ -2,7 +2,8 @@
 import hmac
 import os
 from pathlib import Path
-from flask import abort, request, send_from_directory, Response
+from flask import abort, jsonify, request, send_from_directory, Response
+import config
 
 ROOT = Path(__file__).resolve().parent.parent
 # Liste stricte : .env, le code Python et les données ne sont jamais servis
@@ -29,6 +30,8 @@ def register_web(app):
         if not auth or not hmac.compare_digest((auth.password or "").encode(), code.encode()):
             return Response("Mot de passe requis.", 401, {"WWW-Authenticate": 'Basic realm="KerAI"'})
         path = request.path
+        if config.SERVERLESS and path.startswith("/api/code/"):
+            return jsonify(error=config.NO_CODE_ONLINE), 501
         if path.startswith("/api/") and not path.startswith(SHARED_API):
             abort(403)  # mémoire et exécution de code : réservées à ce PC
         return None
