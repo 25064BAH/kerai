@@ -1,0 +1,41 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KerAI Studio</title>
+<link rel="stylesheet" href="vendor/codemirror/cm.css"><script src="vendor/codemirror/cm.js"></script>
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials"><script>if("serviceWorker"in navigator&&location.protocol!="file:")navigator.serviceWorker.register("sw.js")</script><style>:root{--bg:#fff;--tx:#111;--bd:#ccc}.dark{--bg:#272822;--tx:#f8f8f2;--bd:#49483e;color-scheme:dark}body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:15px system-ui}
+header{display:flex;gap:8px;flex-wrap:wrap;padding:8px;border-bottom:1px solid var(--bd);align-items:center}header>*{font:inherit;padding:6px 12px;color:inherit}select{background:var(--bg)}
+main{flex:1;display:flex;min-height:0}#left{width:60%;min-width:0;display:flex;flex-direction:column}.CodeMirror{flex:1;height:0;font-size:15px}
+#split{width:5px;background:var(--bd);cursor:ew-resize;position:relative;touch-action:none;z-index:5}#split::after{content:"";position:absolute;top:50%;left:-6px;width:17px;height:17px;background:#a6e22e;transform:rotate(45deg)}
+#right{flex:1;display:flex;flex-direction:column;min-width:0}pre{flex:1;margin:0;padding:12px;overflow:auto;white-space:pre-wrap}iframe{flex:2;border:0;background:#fff}#in{height:60px;background:var(--bg);color:inherit;border:0;border-top:1px solid var(--bd);padding:8px}
+.bad{background:#f9267244!important}#status{font-size:13px}</style>
+<header><a href="index.html#tuteur">← KerAI</a><span><style>.lg{height:30px;vertical-align:middle}.lg.d,[data-theme=dark] .lg.l,.dark .lg.l{display:none}[data-theme=dark] .lg.d,.dark .lg.d{display:inline}</style><img class="lg l" src="logo-light.png" alt="KerAI"><img class="lg d" src="logo-dark.png" alt="KerAI"> <b>Studio</b></span><select id="lang" aria-label="Langage"></select><button id="run">▶ Exécuter</button><button id="dark">◐ Thème</button><span id="status" role="status"></span></header>
+<main><div id="left"><textarea id="code"></textarea><textarea id="in" placeholder="Entrées du programme, une par ligne" aria-label="Entrées"></textarea></div><div id="split" title="Glisser pour redimensionner"></div>
+<div id="right"><iframe id="web" sandbox="allow-scripts" title="Aperçu" hidden></iframe><pre id="out" aria-live="polite"></pre></div></main>
+<script>
+const $=id=>document.getElementById(id),API=location.port=="8000"||location.protocol=="file:"?"http://127.0.0.1:5000":location.origin;
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+// [nom, mode, indice] : l'ordre compte, le premier indice reconnu l'emporte
+const L={php:["PHP","application/x-httpd-php",/<\?php/],html:["HTML / CSS / JS","htmlmixed",/^\s*<(!doctype|!--|[a-z][\w-]*[\s/>])/i],
+cpp:["C++","text/x-c++src",/#include\s*<(iostream|vector|string|algorithm|map)>|using namespace|std::|\bcout\b|\bcin\s*>>/],c:["C","text/x-csrc",/#include\s*[<"]|\bprintf\s*\(/],
+csharp:["C#","text/x-csharp",/using System|Console\.Write/],java:["Java","text/x-java",/System\.out|public\s+(static\s+)?(final\s+)?(class|void)\b/],
+go:["Go","go",/^\s*package main|^\s*func\s+\w*\s*\(|:=/m],rust:["Rust","rust",/\bfn\s+\w+\s*\(|println!|\blet mut\b/],
+sql:["SQL","text/x-sql",/^\s*(select\s|create\s+table|insert\s+into|update\s+\w+\s+set|delete\s+from)/i],
+ruby:["Ruby","ruby",/^\s*puts\b|^\s*end\s*$|\.each\s+do\b|^\s*require\s+['"]|\bgets\b|attr_(accessor|reader)/m],
+python:["Python","python",/^\s*(def|class|if|for|while)\b.*:\s*$|^\s*(from\s+\S+\s+)?import\s+\w+\s*$|\bprint\s*\(|\binput\s*\(/m],
+javascript:["JavaScript","javascript",/console\.|=>|\b(function|const|let|var)\s|document\./]};
+const detect=code=>Object.keys(L).find(k=>L[k][2].test(code))||"python";
+$("lang").add(new Option("Auto",""));for(const k in L)$("lang").add(new Option(L[k][0],k));
+const cm=CodeMirror.fromTextArea($("code"),{lineNumbers:true,indentUnit:4,autoCloseBrackets:true,matchBrackets:true,autoCloseTags:true,extraKeys:{"Ctrl-Enter":()=>run(),Tab:c=>c.somethingSelected()?c.indentSelection("add"):c.replaceSelection("    ")}});
+let lang="",timer,marks=[],seq=0;
+function refresh(){const k=$("lang").value||detect(cm.getValue());$("lang").options[0].text="Auto : "+L[k][0];if(k!=lang){lang=k;cm.setOption("mode",L[k][1]);$("web").hidden=k!="html";$("out").textContent=""}}
+async function call(action){const r=await fetch(API+"/api/code/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lang,code:cm.getValue(),input:$("in").value})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur serveur "+r.status);return d}
+function mark(d){marks.forEach(n=>cm.removeLineClass(n,"background","bad"));marks=[];$("status").textContent=d.ok?"✓ Aucune erreur détectée":"✗ Erreur détectée";if(d.ok)return;
+for(const m of d.output.matchAll(/(?:\.(?:py|js|c|cpp|java|php|rb|go|rs)"?(?::|, line )|on line )(\d+)/g))marks.push(cm.addLineClass(m[1]-1,"background","bad"))}
+async function check(){const n=++seq;if(lang=="html"){$("web").srcdoc=cm.getValue();return}if(!cm.getValue().trim()||lang=="csharp")return;try{const d=await call("check");if(n!=seq)return;mark(d);$("out").textContent=d.ok?"":d.output}catch(e){$("status").textContent=e.message}}
+async function run(){clearTimeout(timer);seq++;refresh();if(lang=="csharp")return $("out").textContent="C# : coloration seulement, pas d’exécution.";if(lang=="html")return $("web").srcdoc=cm.getValue();$("out").textContent="Exécution...";$("run").disabled=true;
+try{const d=await call("run");mark(d);$("out").textContent=d.output||"(aucune sortie)"}catch(e){$("out").textContent=e.message}$("run").disabled=false}
+cm.on("change",()=>{set("kerai-ide-code",cm.getValue());refresh();$("status").textContent="";seq++;clearTimeout(timer);timer=setTimeout(check,1200)});
+const theme=d=>{document.documentElement.classList.toggle("dark",d);cm.setOption("theme",d?"monokai":"default");set("kerai-ide-dark",d)};
+theme(get("kerai-ide-dark",get("kerai-theme","")=="dark"));$("dark").onclick=()=>theme(!get("kerai-ide-dark"));
+$("split").onpointerdown=e=>e.target.setPointerCapture(e.pointerId);$("split").onpointermove=e=>{if($("split").hasPointerCapture(e.pointerId)){$("left").style.width=Math.min(85,Math.max(20,e.clientX/innerWidth*100))+"%";cm.refresh()}};
+$("lang").onchange=()=>{refresh();check()};$("run").onclick=run;
+const old=get("kerai-ide-"+get("kerai-ide-lang","python"),"");cm.setValue(get("kerai-ide-code",old||'#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Bonjour" << endl;\n}'));refresh();
+</script></html>
