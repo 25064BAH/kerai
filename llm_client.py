@@ -51,9 +51,11 @@ class LLMClient:
             body.update(think=False, keep_alive="30m", options=self._options())
 
         start, first = time.perf_counter(), None
-        with self.session.post(url, headers=headers, json=body, stream=True, timeout=(5, 180)) as resp:
+        with self.session.post(url, headers=headers, json=body, stream=True, timeout=(5, 40 if openai else 180)) as resp:
             resp.raise_for_status()
             for line in resp.iter_lines(chunk_size=1):
+                if openai and first is None and time.perf_counter() - start > 40:
+                    raise RuntimeError("aucune réponse après 40 s")
                 if openai:
                     if not line.startswith(b"data:"):
                         continue

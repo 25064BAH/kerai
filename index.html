@@ -86,6 +86,7 @@ button:hover,.btn:hover,a.card:hover{transform:translateY(-1px)}.view,#landing{a
 #app.mini{--side:72px!important}.mini #grip,.mini .hist,.mini .logo,.mini #state,.mini #projets span{display:none}
 .mini #side{padding-inline:8px}.mini #menu a{font-size:0;display:flex;justify-content:center}.mini #menu svg{width:22px;height:22px;margin:0}
 .mini #new{font-size:0;padding:10px}.mini #new::after{content:"+";font-size:22px}.mini #projets{text-align:center;padding:10px 0}.mini #side #dock .mascot{width:52px}
+#grip2{display:none}@media(max-width:760px){aside{right:auto;width:var(--drawer,75vw)}aside.open~#grip2{display:block;position:fixed;left:calc(var(--drawer,75vw) - 14px);top:50%;width:28px;height:28px;padding:0;border-radius:4px;background:var(--p);touch-action:none;z-index:8;transform:rotate(45deg)}}
 </style>
 <link rel="stylesheet" href="vendor/katex/katex.min.css"><script src="vendor/katex/katex.min.js"></script></head>
 <body>
@@ -167,8 +168,10 @@ box.innerHTML=(start?'<div class="col"><button data-act="more">Afficher les mess
 +(cur.msgs.length?`<div class="col"><button data-act="star">${cur.saved?"Retirer des enregistrées":"Enregistrer la conversation"}</button></div>`:"");box.scrollTop=box.scrollHeight}
 async function ask(c){busy=c;c.error="";c.live="";ctrl=new AbortController();$("#send").textContent="Arrêter";persist();chat();mood("thinking");sync();
 const msgs=c.msgs.slice(-30).map(({role,content})=>({role,content}));msgs.at(-1).content+=recall(c)+`\n\n(${c.lang=="Auto"?"":`Langage : ${c.lang}. `}Niveau : ${c.level}.)`+($("#memo").value.trim()?`\n\n(Mémo de l'élève : ${$("#memo").value.trim()})`:"");
-try{await stream(msgs,t=>{c.live=t;const el=$("#live");if(cur===c&&el){const box=$("#chat"),low=box.scrollHeight-box.scrollTop-box.clientHeight<80;el.innerHTML=md(t);if(low)box.scrollTop=box.scrollHeight}},ctrl.signal)}
-catch(e){if(e.name!="AbortError")c.error="La réponse n’est pas arrivée : "+e.message}
+let late=false,wait;const limit=location.port=="8000"?240:100,arm=()=>{clearTimeout(wait);wait=setTimeout(()=>{late=true;ctrl.abort()},limit*1000)};arm();
+try{await stream(msgs,t=>{arm();c.live=t;const el=$("#live");if(cur===c&&el){const box=$("#chat"),low=box.scrollHeight-box.scrollTop-box.clientHeight<80;el.innerHTML=md(t);if(low)box.scrollTop=box.scrollHeight}},ctrl.signal)}
+catch(e){if(late)c.error=`Aucune réponse après ${limit} secondes. Réessayez.`;else if(e.name!="AbortError")c.error="La réponse n’est pas arrivée : "+e.message}
+clearTimeout(wait);
 if(c.live)c.msgs.push({role:"assistant",content:c.live});delete c.live;busy=null;$("#send").textContent="Envoyer";persist(c);chat();history_();sync();mood(c.error?"error":c.msgs.at(-1)?.role=="assistant"?"ready":"idle")}
 
 let db,shown=100;
@@ -257,8 +260,14 @@ $("#memo").value=load("kerai-memo","");$("#memo").oninput=e=>save("kerai-memo",e
 $("#menu").insertAdjacentHTML("afterend",'<div id="projets"><a href="projets.html" title="Projets">🗂 <span>Projets</span></a><a href="ide.html" title="KerAI Studio (IDE)">⌨ <span>Studio IDE</span></a></div>');
 $("#side").insertAdjacentHTML("afterbegin",'<button id="mini" title="Réduire ou agrandir le menu" aria-label="Réduire ou agrandir le menu">☰</button>');
 $("#side").append($("#dock"),$("#state"));
-const mini=v=>{$("#app").classList.toggle("mini",v);save("kerai-mini",v)};mini(load("kerai-mini",false));
-$("#mini").onclick=()=>mini(!$("#app").classList.contains("mini"));
+const mini=v=>{$("#app").classList.toggle("mini",v);save("kerai-mini",v)};mini(innerWidth>760&&load("kerai-mini",false));
+$("#mini").onclick=()=>innerWidth<=760?$("#side").classList.remove("open"):mini(!$("#app").classList.contains("mini"));
+const g2=Object.assign(document.createElement("button"),{id:"grip2",type:"button",title:"Glisser pour redimensionner le menu"});g2.setAttribute("aria-label",g2.title);$("#app").append(g2);
+const drawer=w=>{$("#app").style.setProperty("--drawer",w+"px");save("kerai-drawer",w)};if(load("kerai-drawer",0))drawer(Math.min(load("kerai-drawer",0),innerWidth*.9));
+g2.onpointerdown=e=>g2.setPointerCapture(e.pointerId);g2.onpointermove=e=>{if(g2.hasPointerCapture(e.pointerId))drawer(Math.max(180,Math.min(e.clientX,innerWidth*.9)))};
+document.addEventListener("click",e=>{const path=e.composedPath(),side=$("#side");if(innerWidth>760||!side.classList.contains("open"))return;
+const inside=path.includes(side),chosen=path.some(n=>n.matches?.("#menu a,#projets a,[data-c],#new"));
+if(chosen||(!inside&&!path.includes(g2)&&!path.includes($("#burger"))))side.classList.remove("open")},true);
 $$("#menu a").forEach(a=>a.title=a.textContent);
 $("#hist").onclick=e=>{if(e.target.id=="more"){shownC+=200;history_()}};
 addEventListener("hashchange",route);fmts();route();icons();restore();sync();

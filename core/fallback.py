@@ -20,7 +20,8 @@ def targets() -> list[tuple[str, dict]]:
             model = "openrouter/free"
         out.append(("OpenRouter", {"provider": "openai", "api_key": key,
                                    "api_base": "https://openrouter.ai/api/v1", "model": model}))
-    out.append(("Ollama", {"provider": "ollama"}))
+    if not os.getenv("VERCEL"):  # pas d'Ollama en ligne
+        out.append(("Ollama", {"provider": "ollama"}))
     return out
 
 
