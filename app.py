@@ -20,6 +20,20 @@ from exporters import generate_export
 load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 
+BASE_DIR = Path(__file__).resolve().parent
+app = Flask(__name__, static_folder=str(BASE_DIR), static_url_path="")
+CORS(app)
+llm = LLMClient()
+register(app, llm)
+app.register_blueprint(files_api)
+app.register_blueprint(code_api)
+register_web(app)
+
+
+@app.route("/")
+def accueil():
+    return send_from_directory(BASE_DIR, "index.html")
+
 app = Flask(__name__)
 CORS(app)
 llm = LLMClient()
@@ -138,3 +152,8 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", "5000"))
     threading.Thread(target=llm.warm_up, daemon=True).start()
     app.run(host="127.0.0.1", port=port, debug=False, threaded=True)
+
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", "5000"))
+    threading.Thread(target=llm.warm_up, daemon=True).start()
+    app.run(host="0.0.0.0", port=port, debug=False, threaded=True)
