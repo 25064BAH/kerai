@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = {"index.html", "ide.html", "projets.html", "memory.html", "background.js", "voice.js", "sw.js",
          "manifest.webmanifest", "kerai.png", "icon-192.png", "icon-512.png", "logo-dark.png",
          "logo-light.png", "mascot-blue.png", "mascot-green.png", "mascot-frame.png"}
-SHARED_API = ("/api/health", "/api/chat", "/api/extract", "/api/export")
+SHARED_API = ("/api/health", "/api/chat", "/api/extract", "/api/export", "/api/diag")
 
 
 def is_local() -> bool:

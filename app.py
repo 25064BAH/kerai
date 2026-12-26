@@ -11,6 +11,7 @@ from core import context_manager
 from api.file_routes import files_api
 from api.code_routes import code_api
 from api.web_routes import register_web
+from api.diag_routes import diag_api
 from memory.api import register
 from pathlib import Path
 from uuid import uuid4
@@ -26,6 +27,7 @@ llm = LLMClient()
 register(app, llm)
 app.register_blueprint(files_api)
 app.register_blueprint(code_api)
+app.register_blueprint(diag_api)
 register_web(app)
 
 
