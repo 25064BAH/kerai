@@ -10,3 +10,5 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(clients.claim()); // Prend le contrôle tout de suite
 });
+
+const API_BASE = "kerai.25064.workers.dev";
