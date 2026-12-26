@@ -12,7 +12,6 @@ from api.file_routes import files_api
 from api.code_routes import code_api
 from api.web_routes import register_web
 from api.diag_routes import diag_api
-from memory.api import register
 from pathlib import Path
 from uuid import uuid4
 from flask import send_from_directory
@@ -24,7 +23,10 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 app = Flask(__name__)
 CORS(app)
 llm = LLMClient()
-register(app, llm)
+# La mémoire a besoin d'un disque permanent : désactivée en ligne (Vercel)
+if not os.getenv("VERCEL") and os.getenv("MEMORY_ENABLED") != "0":
+    from memory.api import register
+    register(app, llm)
 app.register_blueprint(files_api)
 app.register_blueprint(code_api)
 app.register_blueprint(diag_api)
