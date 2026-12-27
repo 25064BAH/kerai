@@ -160,3 +160,11 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", "5000"))
     threading.Thread(target=llm.warm_up, daemon=True).start()
     app.run(host="127.0.0.1", port=port, debug=False, threaded=True)
+    
+@app.route('/kerai-logo.png')
+def get_kerai_logo():
+    return send_from_directory(
+        app.root_path,
+        'kerai-logo.png',
+        mimetype='image/png'
+    )    
