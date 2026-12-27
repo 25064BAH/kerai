@@ -10,6 +10,7 @@ main{flex:1;display:flex;min-height:0}#left{width:60%;min-width:0;display:flex;f
 <main><div id="left"><textarea id="code"></textarea><textarea id="in" placeholder="Entrées du programme, une par ligne" aria-label="Entrées"></textarea></div><div id="split" title="Glisser pour redimensionner"></div>
 <div id="right"><iframe id="web" sandbox="allow-scripts" title="Aperçu" hidden></iframe><pre id="out" aria-live="polite"></pre></div></main>
 <script>
+const back=document.querySelector('a[href="index.html#tuteur"]');if(self!==top)back.hidden=true;else back.onclick=e=>{if(document.referrer.startsWith(location.origin)){e.preventDefault();history.back()}};
 const $=id=>document.getElementById(id),API=location.port=="8000"||location.protocol=="file:"?"http://127.0.0.1:5000":location.origin;
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 // [nom, mode, indice] : l'ordre compte, le premier indice reconnu l'emporte

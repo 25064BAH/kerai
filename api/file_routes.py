@@ -9,7 +9,7 @@ files_api = Blueprint("files", __name__)
 def extract():
     if (request.content_length or 0) > 10_000_000:
         return jsonify({"error": "Envoi trop lourd (10 Mo maximum)."}), 413
-    budget = int(os.getenv("ATTACHMENT_MAX_CHARS", "8000"))
+    budget = min(request.form.get("max", type=int) or int(os.getenv("ATTACHMENT_MAX_CHARS", "8000")), 200_000)
     files, errors = [], []
     for upload in request.files.getlist("files"):
         try:

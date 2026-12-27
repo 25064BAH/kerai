@@ -1,5 +1,6 @@
 """Détecte la matière et ajoute la méthode adaptée, sans appel supplémentaire au modèle."""
 import re
+from core.subjects import METHODS, SUBJECTS as ADVANCED
 
 # L'ordre compte : la première matière reconnue l'emporte
 SUBJECTS = {
@@ -30,6 +31,9 @@ def detect(history: list[dict]) -> str | None:
         if msg["role"] != "user":
             continue
         question = msg["content"].split("\n\n[Extraits")[0].split("\n\nFichier ")[0].split("\n\n(")[0].lower()
+        for name, pattern, _ in ADVANCED:
+            if re.search(pattern, question, re.IGNORECASE):
+                return name
         for name, (pattern, _) in SUBJECTS.items():
             if re.search(pattern, question):
                 return name
@@ -38,7 +42,12 @@ def detect(history: list[dict]) -> str | None:
 
 def instructions(history: list[dict]) -> str:
     name = detect(history)
-    return f"\nMatière : {name}. {SUBJECTS[name][1]}" if name else ""
+    method = {n: METHODS[k] for n, _, k in ADVANCED}.get(name) or (SUBJECTS[name][1] if name else "")
+    text = f"\nMatière : {name}. {method}" if name else ""
+    if history and "\n\nFichier " in history[-1]["content"]:
+        text += ("\nDes fichiers sont joints : enseigne à partir de leur contenu. Explique pas à pas, donne un exemple, "
+                 "puis pose une question de compréhension. Signale ce qui n'est pas dans le document.")
+    return text
 
 
 ENGLISH = set("the is are am what where how why who which of my can you please explain write give does do this".split())

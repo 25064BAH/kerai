@@ -21,7 +21,7 @@ def read_one(name: str, data: bytes) -> str:
         return data.decode("utf-8", errors="replace")
     if ext == ".pdf":
         from pypdf import PdfReader
-        return "\n".join(p.extract_text() or "" for p in PdfReader(stream).pages[:40])
+        return "\n".join(p.extract_text() or "" for p in PdfReader(stream).pages[:150])
     if ext in {".docx", ".xlsx", ".pptx"}:
         with zipfile.ZipFile(stream) as z:
             if sum(i.file_size for i in z.infolist()) > 30_000_000:

@@ -16,3 +16,14 @@ from core import prompt_manager
 ])
 def test_matiere(question, subject):
     assert prompt_manager.detect([{"role": "user", "content": question}]) == subject
+
+
+@pytest.mark.parametrize("question, subject", [
+    ("Explique Linux pour les systèmes embarqués", "Linux pour systèmes embarqués"),
+    ("Convertis en binaire", "Base informatique et calcul binaire"),
+    ("Cours sur les réseaux de neurones", "Deep learning et machine learning"),
+    ("Widget en Flutter", "Développement mobile (Flutter/Dart)"),
+    ("Requête Oracle PL/SQL", "Oracle"),
+])
+def test_matiere_avancee(question, subject):
+    assert prompt_manager.detect([{"role": "user", "content": question}]) == subject

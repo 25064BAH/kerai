@@ -87,6 +87,8 @@ button:hover,.btn:hover,a.card:hover{transform:translateY(-1px)}.view,#landing{a
 .mini #side{padding-inline:8px}.mini #menu a{font-size:0;display:flex;justify-content:center}.mini #menu svg{width:22px;height:22px;margin:0}
 .mini #new{font-size:0;padding:10px}.mini #new::after{content:"+";font-size:22px}.mini #projets{text-align:center;padding:10px 0}.mini #side #dock .mascot{width:52px}
 #grip2{display:none}@media(max-width:760px){aside{right:auto;width:var(--drawer,75vw)}aside.open~#grip2{display:block;position:fixed;left:calc(var(--drawer,75vw) - 14px);top:50%;width:28px;height:28px;padding:0;border-radius:4px;background:var(--p);touch-action:none;z-index:8;transform:rotate(45deg)}}
+#app{position:relative}#tool{position:absolute;inset:0 0 0 var(--side,240px);z-index:4;background:var(--bg)}#tool[hidden]{display:none}#tool iframe{width:100%;height:100%;border:0}#tool iframe[hidden]{display:none}
+.cat{display:flex;flex-wrap:wrap;gap:6px;max-height:55vh;overflow:auto;margin-bottom:12px}#subjects{max-width:680px}.mini #subjects-btn span{display:none}@media(max-width:760px){#tool{left:0;top:56px}}
 </style>
 <link rel="stylesheet" href="vendor/katex/katex.min.css"><script src="vendor/katex/katex.min.js"></script></head>
 <body>
@@ -270,6 +272,18 @@ const inside=path.includes(side),chosen=path.some(n=>n.matches?.("#menu a,#proje
 if(chosen||(!inside&&!path.includes(g2)&&!path.includes($("#burger"))))side.classList.remove("open")},true);
 $$("#menu a").forEach(a=>a.title=a.textContent);
 $("#hist").onclick=e=>{if(e.target.id=="more"){shownC+=200;history_()}};
+$("#projets").insertAdjacentHTML("beforeend",'<a href="#" id="subjects-btn" title="Matières">📚 <span>Matières</span></a>');
+document.body.insertAdjacentHTML("beforeend",`<dialog id="subjects"><h3>Que voulez-vous apprendre ?</h3><div class="cat"><button type="button">Administration et sécurité informatique</button><button type="button">Algèbre de Boole</button><button type="button">Analyse (mathématiques)</button><button type="button">Architecture SOA et services web</button><button type="button">Base informatique et calcul binaire</button><button type="button">Bases de données</button><button type="button">Big Data</button><button type="button">Capteurs</button><button type="button">Concepts de base des réseaux</button><button type="button">Cybersécurité</button><button type="button">Deep learning et machine learning</button><button type="button">Droit de l'informatique</button><button type="button">Développement mobile (Flutter/Dart)</button><button type="button">Entrepreneuriat</button><button type="button">Gestion d'entreprise</button><button type="button">Génie logiciel et DevOps</button><button type="button">Intelligence artificielle</button><button type="button">IoT</button><button type="button">JEE avancé</button><button type="button">Linux (toutes versions)</button><button type="button">Linux pour systèmes embarqués</button><button type="button">Oracle</button><button type="button">Probabilités et statistiques</button><button type="button">Recherche opérationnelle</button><button type="button">Robotique et cross-compilation</button><button type="button">Réseaux et sécurité</button><button type="button">Systèmes d'exploitation</button><button type="button">Systèmes embarqués</button><button type="button">Technologies web avancées</button><button type="button">UI/UX</button><button type="button">Virtualisation et cloud</button></div><form method="dialog"><button>Fermer</button></form></dialog><div id="tool" hidden></div>`);
+const tool=$("#tool"),closeTool=()=>{tool.hidden=true};
+const openTool=url=>{let f=tool.querySelector(`[data-url="${url}"]`);if(!f){f=document.createElement("iframe");f.dataset.url=url;f.src=url;f.title=url;tool.append(f)}
+for(const x of tool.children)x.hidden=x!==f;tool.hidden=false;try{if(url=="projets.html")f.contentDocument.documentElement.dataset.theme=document.documentElement.dataset.theme}catch{}};
+$("#app").append(tool);
+document.addEventListener("click",e=>{const a=e.target.closest("a,button");if(!a)return;const url=a.getAttribute("href");
+if(url=="ide.html"||url=="projets.html"){e.preventDefault();openTool(url)}
+else if(a.id=="subjects-btn"){e.preventDefault();$("#subjects").showModal()}
+else if(a.closest("#subjects .cat")){$("#subjects").close();closeTool();location.hash="tuteur";const t=$("#input");t.value=`Apprends-moi « ${a.textContent} » en commençant par les bases.`;sync();t.focus()}
+else if(a.matches("#menu a,[data-c],#new"))closeTool()});
+addEventListener("hashchange",closeTool);
 addEventListener("hashchange",route);fmts();route();icons();restore();sync();
 </script>
 <script src="voice.js"></script>
