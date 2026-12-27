@@ -4,7 +4,7 @@ import requests
 
 API = "https://wandbox.org/api"
 # langage KerAI : (nom chez Wandbox, début du nom du compilateur)
-LANGS = {"c": ("C", "gcc"), "cpp": ("C++", "gcc"), "java": ("Java", "openjdk"), "python": ("Python", "cpython"),
+LANGS = {"bash": ("Bash script", "bash"), "c": ("C", "gcc"), "cpp": ("C++", "gcc"), "java": ("Java", "openjdk"), "python": ("Python", "cpython"),
          "javascript": ("JavaScript", "nodejs"), "ruby": ("Ruby", "ruby"), "go": ("Go", "go"),
          "rust": ("Rust", "rust"), "php": ("PHP", "php"), "sql": ("SQL", "sqlite")}
 

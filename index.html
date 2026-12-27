@@ -90,6 +90,13 @@ button:hover,.btn:hover,a.card:hover{transform:translateY(-1px)}.view,#landing{a
 #app{position:relative}#tool{position:absolute;inset:0 0 0 var(--side,240px);z-index:4;background:var(--bg)}#tool[hidden]{display:none}#tool iframe{width:100%;height:100%;border:0}#tool iframe[hidden]{display:none}
 .cat{display:flex;flex-wrap:wrap;gap:6px;max-height:55vh;overflow:auto;margin-bottom:12px}#subjects{max-width:680px}.mini #subjects-btn span{display:none}@media(max-width:760px){#tool{left:0;top:56px}}
 .gr img{max-width:100%;background:#fff;border-radius:10px}
+.box{background:color-mix(in srgb,var(--sf) 75%,transparent);backdrop-filter:blur(14px);box-shadow:0 8px 28px #0002;transition:box-shadow .25s,border-color .25s}
+.box:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--p) 30%,transparent),0 0 22px color-mix(in srgb,var(--p) 35%,transparent)}.box.drop{border-style:dashed;border-color:var(--p)}
+.info{display:flex;justify-content:flex-end;gap:8px;font-size:12px;opacity:.7}.info [hidden]{display:none}.bar button{transition:transform .15s}.bar button:active{transform:scale(.94)}
+#mic{width:46px;height:46px;border-radius:50%;padding:0;display:grid;place-items:center;border:0;background:color-mix(in srgb,#f97316 16%,transparent);color:#f97316}#mic[hidden]{display:none}
+#mic svg{width:24px;height:24px}#mic.on{animation:ring 1.2s ease-out infinite}#mic.on rect{transform-origin:center;animation:wave .8s ease-in-out infinite}#mic.on rect:nth-child(even){animation-delay:-.4s}
+@keyframes ring{from{box-shadow:0 0 0 0 #f9731699}to{box-shadow:0 0 0 14px #f9731600}}@keyframes wave{50%{transform:scaleY(.35)}}
+@media(prefers-reduced-motion:reduce){#mic.on,#mic.on rect{animation:none}.box,.bar button{transition:none}}
 </style>
 <link rel="stylesheet" href="vendor/katex/katex.min.css"><script src="vendor/katex/katex.min.js"></script></head>
 <body>
@@ -236,12 +243,13 @@ $("#dock").innerHTML=MASCOT;const hero=$(".hero img");if(hero)hero.outerHTML=MAS
 $("#plus").onclick=()=>$("#amenu").hidden=!$("#amenu").hidden;
 document.addEventListener("click",e=>{const a=e.target.closest("[data-acc]")?.dataset.acc;if(a){const inp=$(a=="dir"?"#folder":"#file");if(a!="dir")inp.accept=a;inp.click()}if(!e.target.closest("#plus"))$("#amenu").hidden=true});
 document.addEventListener("keydown",e=>{if(e.key=="Escape")$("#amenu").hidden=true});
-$("#file").onchange=$("#folder").onchange=async e=>{const list=[...e.target.files];e.target.value="";if(!list.length)return;
+$("#file").onchange=$("#folder").onchange=e=>{const list=[...e.target.files];e.target.value="";addFiles(list)};
+async function addFiles(list){if(!list.length)return;
 const body=new FormData();list.forEach(f=>body.append("files",f,f.webkitRelativePath||f.name));$("#state").textContent="Lecture des fichiers...";
 try{if(list.reduce((n,f)=>n+f.size,0)>9.5e6)throw Error("10 Mo maximum par envoi.");
 const r=await fetch(API+"/api/extract",{method:"POST",body}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur serveur "+r.status);
 let used=files.reduce((n,f)=>n+f.text.length,0);for(const f of d.files){if(used+f.text.length>8000){d.errors.push(f.name+" : limite de texte atteinte");continue}used+=f.text.length;files.push({name:f.name,size:f.text.length,text:f.text})}
-$("#state").textContent="";if(d.errors.length)alert(d.errors.slice(0,8).join("\n"))}catch(x){$("#state").textContent="";alert("Ajout impossible : "+x.message)}sync()};
+$("#state").textContent="";if(d.errors.length)alert(d.errors.slice(0,8).join("\n"))}catch(x){$("#state").textContent="";alert("Ajout impossible : "+x.message)}sync()}
 $("#input").oninput=sync;$("#cfg").onclick=()=>$("#settings").showModal();
 document.addEventListener("click",e=>{const d=e.target.closest("button")?.dataset;if(!d)return;
 if(d.rm!==undefined){files.splice(d.rm,1);sync()}if(d.idea)sync();
@@ -287,10 +295,11 @@ else if(a.matches("#menu a,[data-c],#new"))closeTool()});
 addEventListener("hashchange",closeTool);
 // photos : réduites dans le navigateur, puis lues par un modèle de vision
 const photo=(cam)=>{const i=Object.assign(document.createElement("input"),{type:"file",accept:"image/*"});if(cam)i.capture="environment";
-i.onchange=async()=>{const f=i.files[0];if(!f)return;$("#state").textContent="Analyse de l'image...";
+i.onchange=()=>addImage(i.files[0]);i.click()};
+async function addImage(f){if(!f)return;$("#state").textContent="Analyse de l'image...";
 try{const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),cv=Object.assign(document.createElement("canvas"),{width:bm.width*k,height:bm.height*k});cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);
 const r=await fetch(API+"/api/vision",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:cv.toDataURL("image/jpeg",.85),question:$("#input").value})}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur serveur "+r.status);
-files.push({name:(f.name||"photo.jpg")+" (lu dans l'image)",size:d.text.length,text:d.text});$("#state").textContent="";sync()}catch(x){$("#state").textContent="";alert("Image non analysée : "+x.message)}};i.click()};
+files.push({name:(f.name||"photo.jpg")+" (lu dans l'image)",size:d.text.length,text:d.text});$("#state").textContent="";sync()}catch(x){$("#state").textContent="";alert("Image non analysée : "+x.message)}}
 document.addEventListener("click",e=>{const k=e.target.closest("[data-img]")?.dataset.img;if(k)photo(k=="cam")});
 // graphiques dans la discussion
 const mdBase=md,pics=new Map();
@@ -304,5 +313,6 @@ new MutationObserver(drawCharts).observe($("#chat"),{childList:true,subtree:true
 addEventListener("hashchange",route);fmts();route();icons();restore();sync();
 </script>
 <script src="voice.js"></script>
+<script src="smart_input.js"></script>
 </body>
 </html>

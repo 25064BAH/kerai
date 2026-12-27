@@ -20,12 +20,14 @@ LANGS = {
     "ruby": ("main.rb", ["ruby", "-c", "main.rb"], ["ruby", "main.rb"]),
     "go": ("main.go", ["go", "vet", "main.go"], ["go", "build", "-o", "prog.exe", "main.go"]),
     "rust": ("main.rs", ["rustc", "--emit=metadata", "main.rs"], ["rustc", "main.rs", "-o", "prog.exe"]),
+    "bash": ("main.sh", ["bash", "-n", "main.sh"], ["bash", "main.sh"]),
     "sql": ("main.sql", None, [sys.executable, "-c", SQL]),
 }
 
 
 def _call(cmd, folder, stdin=""):
-    exe = cmd[0] if os.path.isabs(cmd[0]) else shutil.which(cmd[0])
+    name = (os.getenv("BASH_PATH") or cmd[0]) if cmd[0] == "bash" else cmd[0]
+    exe = name if os.path.isabs(name) else shutil.which(name)
     if not exe:
         return 1, f"« {cmd[0]} » est introuvable : installez-le ou ajoutez-le au PATH."
     env = {k: v for k, v in os.environ.items() if not re.search("KEY|TOKEN|SECRET|PASSWORD", k)}
@@ -50,7 +52,7 @@ def execute(lang: str, source: str, stdin: str = "", check_only: bool = False) -
     fill = lambda cmd: [a.replace("{file}", name).replace("{cls}", cls) for a in cmd]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         folder = Path(tmp)
-        (folder / name).write_text(source, encoding="utf-8")
+        (folder / name).write_text(source, encoding="utf-8", newline="\n")
         if check:
             code, output = _call(fill(check), folder)
             if code or check_only:

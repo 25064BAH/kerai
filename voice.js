@@ -17,10 +17,10 @@
   lang.value = get("kerai-vlang") || "fr-FR";
 
   if (Recognition) {
-    const mic = make("button", "🎤 Dicter", $("#micslot")), rec = new Recognition(), input = $("#input");
+    const WAVE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="8.5" width="2.6" height="7" rx="1.3"/><rect x="6.4" y="4.5" width="2.6" height="15" rx="1.3"/><rect x="10.8" y="7.0" width="2.6" height="10" rx="1.3"/><rect x="15.2" y="3.0" width="2.6" height="18" rx="1.3"/><rect x="19.6" y="8.0" width="2.6" height="8" rx="1.3"/></svg>', mic = make("button", "", $("#micslot")), rec = new Recognition(), input = $("#input");
     mic.id = "mic"; rec.continuous = true; rec.interimResults = true;
     let base = "", timer, start, failed = "";
-    const show = () => { sync(); mic.textContent = window.listening ? `⏹ Stop ${Math.floor((Date.now() - start) / 1000)} s` : "🎤 Dicter"; };
+    const show = () => { sync(); mic.innerHTML = WAVE; mic.classList.toggle("on", !!window.listening); mic.title = window.listening ? `Arrêter la dictée (${Math.floor((Date.now() - start) / 1000)} s)` : "Dicter"; mic.setAttribute("aria-label", mic.title); };
     const end = () => { window.listening = false; clearInterval(timer); show(); mood(failed ? "error" : "idle"); if (failed) $("#state").textContent = "Dictée impossible : " + failed; };
     const listen = () => { base = input.value.trim(); rec.lang = lang.value; try { rec.start(); } catch (e) { failed = e.message; end(); } };
     mic.onclick = () => {
@@ -31,7 +31,7 @@
     rec.onerror = e => { if (e.error !== "no-speech") { failed = e.error; window.listening = false; } };
     rec.onend = () => window.listening ? listen() : end(); // reprend après un silence, jusqu'à Stop
     $("#form").addEventListener("submit", () => { if (window.listening) { window.listening = false; rec.abort(); } });
-    sync();
+    show();
   }
   if (!synth) return;
 
