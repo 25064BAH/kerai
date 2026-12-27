@@ -36,6 +36,10 @@ SUBJECTS = [
     ("Probabilités et statistiques", r"probabilit|statistique", "math"),
     ("Recherche opérationnelle", r"recherche op[eé]rationnelle|simplexe|programmation lin[eé]aire", "math"),
     ("Analyse (mathématiques)", r"analyse math|\banalyse \(|limites?\b|suites? num", "math"),
+    ("Algorithmique et structures de données", r"algorithm|structures? de donn|complexit|\btri\b", "code"),
+    ("Architecture des ordinateurs", r"architecture (des ordinateurs|mat[eé]rielle)|processeur|assembleur", "sys"),
+    ("Compilation et théorie des langages", r"compilateur|automates?\b|grammaire formelle", "code"),
+    ("Logique mathématique", r"logique (math|des pr[eé]dicats|propositionnelle)", "math"),
     ("Gestion d'entreprise", r"gestion d.entreprise|comptabilit|management|marketing", "gest"),
     ("Entrepreneuriat", r"entrepren|business plan|start-?up", "gest"),
 ]

@@ -13,6 +13,7 @@ from core import context_manager
 from api.file_routes import files_api
 from api.code_routes import code_api
 from api.web_routes import register_web
+from api.chart_routes import chart_api
 from api.diag_routes import diag_api
 from pathlib import Path
 from uuid import uuid4
@@ -37,12 +38,13 @@ if os.getenv("MEMORY_ENABLED") != "0" and (not config.SERVERLESS or os.getenv("M
 app.register_blueprint(files_api)
 app.register_blueprint(code_api)
 app.register_blueprint(diag_api)
+app.register_blueprint(chart_api)
 register_web(app)
 
 
 @app.get("/api/health")
 def health():
-    return jsonify({"version": "v8", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
+    return jsonify({"version": "v9", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
 
 
 def _clean_history():

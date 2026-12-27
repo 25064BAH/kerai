@@ -1,0 +1,18 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KerAI — Graphiques</title>
+<style>:root{color-scheme:light dark}body{max-width:860px;margin:auto;padding:16px;font:15px/1.6 system-ui}input,select,textarea,button{font:inherit;padding:7px 10px;margin:3px 0}textarea{width:100%;box-sizing:border-box}img{max-width:100%;background:#fff}pre{white-space:pre-wrap}</style>
+<h2>Graphiques et statistiques</h2><textarea id="data" rows="7" aria-label="Données">Mois;Ventes 2025;Ventes 2026
+Janvier;120;150
+Février;135;170
+Mars;160;165</textarea>
+<select id="type" aria-label="Type"></select> <input id="title" placeholder="Titre"> <input id="xlabel" placeholder="Axe X"> <input id="ylabel" placeholder="Axe Y"><br>
+<button id="go">Générer</button> <button data-f="png">PNG</button> <button data-f="svg">SVG</button> <button data-f="pdf">PDF</button> <button id="calc">Statistiques</button>
+<p id="msg" role="status"></p><img id="view" alt="Aperçu du graphique" hidden><pre id="out"></pre>
+<script>
+const $=id=>document.getElementById(id),API=location.port=="8000"||location.protocol=="file:"?"http://127.0.0.1:5000":location.origin;
+for(const t of ["barres","barres horizontales","courbes","aires","circulaire","histogramme","nuage","boxplot","heatmap"])$("type").add(new Option(t));
+async function call(extra){const body={...extra};for(const k of ["data","type","title","xlabel","ylabel"])body[k]=$(k).value;$("msg").textContent="Calcul...";
+try{const r=await fetch(API+"/api/chart",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"Erreur serveur "+r.status);$("msg").textContent="";return r}catch(e){$("msg").textContent=e.message}}
+$("go").onclick=async()=>{const r=await call({});if(!r)return;$("view").src=URL.createObjectURL(await r.blob());$("view").hidden=false};
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=async()=>{const r=await call({format:b.dataset.f});if(!r)return;Object.assign(document.createElement("a"),{href:URL.createObjectURL(await r.blob()),download:"graphique."+b.dataset.f}).click()});
+$("calc").onclick=async()=>{const r=await call({stats:true});if(r)$("out").textContent=(await r.json()).map(s=>Object.entries(s).map(([k,v])=>k+" : "+v).join("\n")).join("\n\n")};
+</script></html>

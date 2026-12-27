@@ -1,5 +1,6 @@
 """Détecte la matière et ajoute la méthode adaptée, sans appel supplémentaire au modèle."""
 import re
+from core.modes import MODES
 from core.subjects import METHODS, SUBJECTS as ADVANCED
 
 # L'ordre compte : la première matière reconnue l'emporte
@@ -47,6 +48,9 @@ def instructions(history: list[dict]) -> str:
     if history and "\n\nFichier " in history[-1]["content"]:
         text += ("\nDes fichiers sont joints : enseigne à partir de leur contenu. Explique pas à pas, donne un exemple, "
                  "puis pose une question de compréhension. Signale ce qui n'est pas dans le document.")
+    found = re.search(r"Mode : ([\wÉé]+)\.", history[-1]["content"].split("\n\n(", 1)[-1]) if history else None
+    if found and found.group(1) in MODES:
+        text += "\nMode " + found.group(1) + " : " + MODES[found.group(1)]
     return text
 
 
