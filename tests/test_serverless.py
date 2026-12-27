@@ -1,15 +1,20 @@
 from flask import Flask
-import config
 from api.web_routes import register_web
 
 
-def test_code_indisponible_en_ligne(monkeypatch):
-    monkeypatch.setattr(config, "SERVERLESS", True)
+def test_code_en_ligne_envoye_a_wandbox(monkeypatch):
+    from api.code_routes import code_api
+    from core import remote_run
     monkeypatch.setenv("ACCESS_CODE", "secret")
+    monkeypatch.setattr(remote_run, "run", lambda *a: {"ok": True, "output": "distant"})
     app = Flask(__name__)
+    app.register_blueprint(code_api)
     register_web(app)
-    reply = app.test_client().post("/api/code/run", headers={"X-Forwarded-For": "1.2.3.4"}, auth=("a", "secret"))
-    assert reply.status_code == 501 and "PC" in reply.get_json()["error"]
+    client, far = app.test_client(), {"X-Forwarded-For": "1.2.3.4"}
+    body = {"lang": "cpp", "code": "int main(){}"}
+    assert client.post("/api/code/run", json=body, headers=far).status_code == 401
+    reply = client.post("/api/code/run", json=body, headers=far, auth=("a", "secret"))
+    assert reply.get_json()["output"] == "distant"
 
 
 def test_reponse_et_erreur_en_ligne(monkeypatch):
