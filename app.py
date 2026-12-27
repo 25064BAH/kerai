@@ -8,6 +8,7 @@ from flask import Flask, Response, jsonify, request, stream_with_context
 from flask_cors import CORS
 from llm_client import LLMClient
 import config
+from core import online
 from core import context_manager
 from api.file_routes import files_api
 from api.code_routes import code_api
@@ -27,7 +28,7 @@ llm = LLMClient()
 # En ligne, ~/.kerai devient /tmp/.kerai (temporaire). MEMORY_ENABLED=0 coupe la mémoire.
 if config.SERVERLESS:
     os.environ["HOME"] = "/tmp"
-if os.getenv("MEMORY_ENABLED") != "0":
+if os.getenv("MEMORY_ENABLED") != "0" and (not config.SERVERLESS or os.getenv("MEMORY_ONLINE") == "1"):
     try:
         from memory.api import register
         register(app, llm)
@@ -41,7 +42,7 @@ register_web(app)
 
 @app.get("/api/health")
 def health():
-    return jsonify({"status": "ok", "model": llm.model, "provider": llm.provider})
+    return jsonify({"version": "v6", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
 
 
 def _clean_history():
@@ -87,6 +88,13 @@ def chat_stream():
     history = _clean_history()
     if not history:
         return jsonify({"error": BAD_REQUEST}), 400
+
+    if config.SERVERLESS:
+        try:
+            lines = [{"t": online.answer(history)}, {"done": True}]
+        except Exception as exc:
+            lines = [{"error": f"Erreur du modèle IA : {exc}"}]
+        return Response("".join(json.dumps(x) + "\n" for x in lines), mimetype="application/x-ndjson")
 
     def generate():
         try:
