@@ -13,6 +13,9 @@ class FakeLLM:
     def stream_teacher(self, history):
         yield history[-1]["content"]
 
+    def ask_teacher(self, history):
+        return history[-1]["content"]
+
 
 app, llm = Flask(__name__), FakeLLM()
 register(app, llm)
@@ -23,8 +26,13 @@ def ask(text):
     return "".join(llm.stream_teacher([{"role": "user", "content": text}]))
 
 
+def ask_once(text):
+    return llm.ask_teacher([{"role": "user", "content": text}])
+
+
 ask("Retiens que mon projet Python s'appelle Zanzibar")
 assert "Zanzibar" in ask("Reprenons mon projet Python")
+assert "Zanzibar" in ask_once("Reprenons mon projet Python")
 assert not store.add("mon mot de passe est 1234")
 assert client.get("/api/memory", headers={"Origin": "http://evil.example"}).status_code == 403
 item = client.get("/api/memory").json["items"][0]

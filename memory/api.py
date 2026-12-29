@@ -67,11 +67,21 @@ def register(app, llm):
     app.register_blueprint(bp)
     original = llm.stream_teacher
 
-    def stream(history):
+    def enrich(history):
         try:
-            history = with_memory(history)
+            return with_memory(history)
         except Exception:
-            logging.exception("Mémoire indisponible")  # le tuteur continue sans elle
-        yield from original(history)
+            logging.exception("Mémoire indisponible")
+            return history
+
+    def stream(history):
+        yield from original(enrich(history))
 
     llm.stream_teacher = stream
+
+    original_ask = getattr(llm, "ask_teacher", None)
+    if original_ask:
+        def ask(history):
+            return original_ask(enrich(history))
+
+        llm.ask_teacher = ask

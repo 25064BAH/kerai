@@ -1,19 +1,56 @@
-# KerAI : état au regard du cahier des charges (v9)
+# Audit d'évolution de KerAI
 
-Limite de l'audit : `memory/`, `memory.html` et `requirements.txt` n'ont pas été fournis.
+Audit réalisé le 29 décembre 2026 sur le dépôt présent dans le workspace et le brief fourni. Les fichiers de configuration secrets n'ont pas été ouverts. Cet audit décrit les fonctions visibles dans le code ; il ne certifie pas la configuration de production ni les services externes.
 
-| Partie | État |
-|---|---|
-| 1 Moteur pédagogique | Partiel : niveaux, 9 modes. Pas de suivi des compétences ni de révisions automatiques. |
-| 2 Matières | Partiel : détection et méthode par matière. Pas de chapitres ni de prérequis. |
-| 3 Mémoire | Existante en local, désactivée en ligne. Pas de PostgreSQL. |
-| 4 Documents | Partiel : extraction de texte et leçons par parties. Pas d'OCR, de figures ni de références de pages. |
-| 5 Exports | Exports existants PDF, DOCX, XLSX, PPTX, non revus. |
-| 6 Graphiques | Partiel : 9 types, PNG, SVG, PDF, statistiques de base. Pas d'intégration aux documents, ni corrélation, régression ou fonctions. |
-| 7 CodeLab | Partiel : CodeMirror (pas Monaco), sans LSP ni terminal interactif. |
-| 8 Projets | Minimal : ajout de fichiers, questions et leçons. |
-| 9 Interface | Partiel. |
-| 10 Groq / OpenRouter | Fallback et modèle fort. Pas de suivi des quotas. |
-| 11 Multimodalité | Dictée et lecture du navigateur. Pas d'analyse d'images. |
-| 12 Sécurité | Mot de passe partagé, pas de comptes ni d'isolation par utilisateur. |
-| 13 Performance | Mesures dans le terminal pour Ollama seulement. |
+## Architecture observée
+
+- Application Flask dans `app.py`, routes réparties sous `api/`.
+- Client IA dans `llm_client.py`, prompts et sélection/fallback dans `core/`.
+- Conversations conservées dans IndexedDB du navigateur ; mémoire explicite dans SQLite (`memory/`).
+- Import de documents en mémoire (`documents/`), génération d'exports, graphiques Matplotlib.
+- Studio basé sur CodeMirror ; exécution locale de plusieurs langages et exécution distante via Wandbox selon l'environnement.
+- Interface principale dans `index.html`; pages distinctes pour projets, mémoire et IDE.
+
+## État par domaine
+
+| Domaine | État observé | Écart principal |
+|---|---|---|
+| Pédagogie | Prompt de tutorat, modes pédagogiques, niveau sauvegardé par conversation | Pas de profil personnalisé complet ni de progression durable par compétence ; l'évaluation n'est pas reliée à des réponses structurées dans l'interface |
+| Filières SupNum | Détection de matières et méthodes dans `core/subjects.py` | Pas de catalogue de programmes/semestres vérifié et exploitable |
+| Conversations | IndexedDB, recherche locale, contexte plafonné côté serveur | Pas de synchronisation multi-appareil, sauvegardes serveur ni mesure du volume sur 100 000 conversations |
+| Mémoire | SQLite FTS5 local, liste/édition/suppression et ajout au streaming | Mémoire globale à l'installation, pas d'identité utilisateur ; le chemin non-streaming ne passe pas par l'injection mémoire |
+| Documents | Extraction TXT/code/PDF/DOCX/XLSX/PPTX et ZIP ; import dans projets | Pas d'OCR ni de références de page ; limites d'importation et erreurs à durcir |
+| Voix | Dictée navigateur FR/EN/AR, synthèse vocale avec choix de voix et contrôles | Dépend du navigateur et des voix locales ; scénarios multilingues et mobile non validés |
+| Vision | Route `/api/vision` et module `core/vision.py` présents | Dépend des fournisseurs configurés ; pas de test de bout en bout avec une clé réelle |
+| Rendu | KaTeX local, coloration du code, rendu Markdown maison | Avant cette tranche, listes et tableaux Markdown n'étaient pas rendus comme tels |
+| IDE | CodeMirror, détection de langage, saisie stdin, aperçu HTML, vérification/exécution | C# coloré seulement ; pas de LSP ni de terminal interactif ; exécution locale non isolée par un bac à sable |
+| Projets | Données projet/fichiers stockées dans IndexedDB ; extraction et questions IA | Pas de comptes, partage ni sauvegarde serveur |
+| Fournisseurs IA | Ollama, Groq/OpenRouter en fallback et routage de modèle | Pas de suivi fiable des quotas ; disponibilité et coûts dépendent des fournisseurs |
+| Sécurité | Liste de fichiers servis, validation partielle, restriction d'origine pour l'IDE local | Pas de comptes/isolation utilisateur ; routes partagées accessibles sans authentification ; limites de débit absentes |
+| Exploitation | `/api/health`, journalisation et métriques Ollama | Pas de corrélation généralisée des requêtes ni de supervision de production complète |
+| Déploiement | Détection serverless, écritures dans `/tmp`, exécution distante en ligne | Configuration Render et persistance doivent être vérifiées avec le déploiement réel |
+
+## Changements appliqués dans cette première tranche
+
+- Ajout du rendu des tableaux Markdown, listes à puces/numérotées et emphase simple ; tableaux défilants sur petits écrans.
+- Ajout des niveaux Automatique, Débutant absolu, Collège, Lycée, L1–L3, Master 1–2, Enseignant et Professionnel aux paramètres et au générateur de documents.
+- Renforcement des consignes pédagogiques du modèle pour adapter les prérequis et poser une seule question à la fois en mode Évaluation.
+- Injection de la mémoire dans les deux routes de réponse, en streaming et sans streaming.
+- Ajout de la signature demandée à la carte d'accueil uniquement.
+- Limite de requête Flask fixée à 10 Mo et ajout d'une gestion centralisée des exceptions inattendues avec identifiants de requête ; les erreurs fournisseur et export ne sont plus renvoyées telles quelles au client.
+- Ajout de tests de non-divulgation des erreurs du chat.
+
+## Validation
+
+- Avant modifications : `38 passed` avec `python -m pytest -q -p no:cacheprovider`.
+- Après modifications : `41 passed` avec la même commande ; `git diff --check` ne signale aucune erreur de patch.
+- Aucun test navigateur réel ni appel fournisseur n'a été effectué.
+
+## Suite proposée
+
+1. Vérifier les parcours interface et rendu sur navigateur, y compris tableaux longs et formules.
+2. Réduire l'exposition des routes publiques, fixer des limites de taille/débit et revoir les erreurs dans chaque blueprint.
+3. Décider d'une isolation d'exécution de code compatible Windows et Render avant d'élargir son usage.
+4. Définir un modèle de données utilisateur avant d'ajouter progression pédagogique et mémoire multi-utilisateur.
+5. Ajouter les programmes SupNum à partir de documents officiels fournis ou validés, sans inventer les maquettes.
+6. Documenter API, données, sécurité, tests, déploiement, performance et guide utilisateur au fil des phases.
