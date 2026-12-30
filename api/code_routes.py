@@ -1,7 +1,7 @@
 import os
 from flask import Blueprint, jsonify, request
 import config
-from core import remote_run
+from core import interactive, remote_run
 from execution import code_executor
 from api.web_routes import is_local
 
@@ -26,8 +26,12 @@ def code(action):
     stdin = str(data.get("input") or "")
     if action not in ("check", "run") or lang not in code_executor.LANGS or len(source) > 100_000:
         return jsonify({"error": "Demande invalide."}), 400
+    step = action == "run" and data.get("interactive") and lang in interactive.LANGS
+    if step:
+        source = interactive.instrument(lang, source)
+    done = lambda r: jsonify(interactive.finish(lang, r) if step else r)
     if online:
         if action == "check":
             return jsonify({"error": "Cliquez sur Exécuter pour vérifier le code."}), 501
-        return jsonify(remote_run.run(lang, source, stdin))
-    return jsonify(code_executor.execute(lang, source, stdin, action == "check"))
+        return done(remote_run.run(lang, source, stdin))
+    return done(code_executor.execute(lang, source, stdin, action == "check"))

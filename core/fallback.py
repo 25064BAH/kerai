@@ -6,7 +6,7 @@ import re
 import requests
 
 log = logging.getLogger("kerai.fallback")
-HARD = re.compile(r"bug|erreur|error|debug|architecture|algorithm|optimis|d[eé]montr|concevoir|projet|s[eé]curit", re.I)
+HARD = re.compile(r"expli|apprend|approfond|bug|erreur|error|debug|architecture|algorithm|optimis|d[eé]montr|concevoir|projet|s[eé]curit", re.I)
 
 
 def targets(question: str = "") -> list[tuple[str, dict]]:

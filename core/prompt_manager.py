@@ -80,4 +80,8 @@ def localize(history: list[dict]) -> list[dict]:
     if not code or not history:
         return history
     last = history[-1]
-    return [*history[:-1], {**last, "content": f"{last['content']}\n\n({ORDERS[code]})"}]
+    deep = ""
+    if re.search(r"expli|apprend|cours|comprend|détail|approfond|explain|teach|اشرح", last["content"].split("\n\n(")[0], re.I):
+        deep = (" Explique en profondeur : pour chaque étape, dis quoi, pourquoi et comment ça marche à l'intérieur ; "
+                "déroule un exemple ligne par ligne avec les valeurs ; montre les erreurs fréquentes. Ne résume pas.")
+    return [*history[:-1], {**last, "content": f"{last['content']}\n\n({ORDERS[code]}{deep})"}]

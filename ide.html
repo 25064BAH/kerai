@@ -5,11 +5,11 @@ header{display:flex;gap:8px;flex-wrap:wrap;padding:8px;border-bottom:1px solid v
 main{flex:1;display:flex;min-height:0}#left{width:60%;min-width:0;display:flex;flex-direction:column}.CodeMirror{flex:1;height:0;font-size:15px}
 #split{width:5px;background:var(--bd);cursor:ew-resize;position:relative;touch-action:none;z-index:5}#split::after{content:"";position:absolute;top:50%;left:-6px;width:17px;height:17px;background:#a6e22e;transform:rotate(45deg)}
 #right{flex:1;display:flex;flex-direction:column;min-width:0}pre{flex:1;margin:0;padding:12px;overflow:auto;white-space:pre-wrap}iframe{flex:2;border:0;background:#fff}#in{height:60px;background:var(--bg);color:inherit;border:0;border-top:1px solid var(--bd);padding:8px}
-.bad{background:#f9267244!important}#status{font-size:13px}#term{display:flex;gap:8px;align-items:center;padding:4px 12px;border-top:1px solid var(--bd);font-family:ui-monospace,Consolas,monospace}#term[hidden]{display:none}#right #in{flex:1;height:26px;margin:0;padding:0;border:0;outline:0;background:transparent;color:inherit;font:inherit}
+.bad{background:#f9267244!important}#status{font-size:13px}#console{flex:1;margin:0;padding:12px;overflow:auto;white-space:pre-wrap;font:14px/1.5 ui-monospace,Consolas,monospace;cursor:text}#right #in{display:inline;width:16ch;height:auto;margin:0;padding:0;border:0;outline:0;background:transparent;color:#a6e22e;font:inherit;caret-color:#a6e22e;border-bottom:1px solid #a6e22e}#right #in[hidden]{display:none}
 </style>
 <header><a href="index.html#tuteur">← KerAI</a><span><style>.lg{height:30px;vertical-align:middle}.lg.d,[data-theme=dark] .lg.l,.dark .lg.l{display:none}[data-theme=dark] .lg.d,.dark .lg.d{display:inline}</style><img class="lg l" src="logo-light.png" alt="KerAI"><img class="lg d" src="logo-dark.png" alt="KerAI"> <b>Studio</b></span><select id="lang" aria-label="Langage"></select><label>📂 Ouvrir<input type="file" id="open" hidden></label><button id="run">▶ Exécuter</button><button id="dark">◐ Thème</button><span id="status" role="status"></span></header>
 <main><div id="left"><textarea id="code"></textarea></div><div id="split" title="Glisser pour redimensionner"></div>
-<div id="right"><iframe id="web" sandbox="allow-scripts" title="Aperçu" hidden></iframe><pre id="out" aria-live="polite"></pre><div id="term" hidden><span>›</span><input id="in" autocomplete="off" aria-label="Saisie du programme" placeholder="Saisie puis Entrée (plusieurs valeurs : 5 ; 8)"></div></div></main>
+<div id="right"><iframe id="web" sandbox="allow-scripts" title="Aperçu" hidden></iframe><pre id="console"><span id="out" aria-live="polite"></span><input id="in" hidden autocomplete="off" spellcheck="false" aria-label="Saisie du programme"></pre></div></main>
 <script>
 const back=document.querySelector('a[href="index.html#tuteur"]');if(self!==top)back.hidden=true;else back.onclick=e=>{if(document.referrer.startsWith(location.origin)){e.preventDefault();history.back()}};
 const $=id=>document.getElementById(id),API=location.port=="8000"||location.protocol=="file:"?"http://127.0.0.1:5000":location.origin;
@@ -22,7 +22,7 @@ $("lang").add(new Option("Auto",""));for(const k in L)$("lang").add(new Option(L
 const cm=CodeMirror.fromTextArea($("code"),{lineNumbers:true,indentUnit:4,autoCloseBrackets:true,matchBrackets:true,autoCloseTags:true,extraKeys:{"Ctrl-Enter":()=>run(),Tab:c=>c.somethingSelected()?c.indentSelection("add"):c.replaceSelection("    ")}});
 let lang="",timer,marks=[],seq=0;
 function refresh(){const k=$("lang").value||detect(cm.getValue());$("lang").options[0].text="Auto : "+(k?L[k][0]:"à choisir");if(k!=lang){lang=k||"";cm.setOption("mode",k?L[k][1]:null);$("web").hidden=k!="html";$("out").textContent=""}}
-async function call(action){const r=await fetch(API+"/api/code/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lang,code:cm.getValue(),input:stdin()})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur serveur "+r.status);return d}
+async function call(action){const r=await fetch(API+"/api/code/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lang,code:cm.getValue(),input:stdin(),interactive:true})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur serveur "+r.status);return d}
 function mark(d){marks.forEach(n=>cm.removeLineClass(n,"background","bad"));marks=[];$("status").textContent=d.ok?"✓ Aucune erreur détectée":"✗ Erreur détectée";if(d.ok)return;
 for(const m of d.output.matchAll(/(?:\.(?:py|js|c|cc|cpp|java|php|rb|go|rs)"?(?::|, line )|on line )(\d+)/g))marks.push(cm.addLineClass(m[1]-1,"background","bad"))}
 async function check(){const n=++seq;if(lang=="html"){$("web").srcdoc=cm.getValue();return}if(!lang||!cm.getValue().trim()||lang=="csharp"||location.port!="8000")return;try{const d=await call("check");if(n!=seq)return;mark(d);$("out").textContent=d.ok?"":d.output}catch(e){$("status").textContent=e.message}}
@@ -30,7 +30,9 @@ async function check(){const n=++seq;if(lang=="html"){$("web").srcdoc=cm.getValu
 function needsInput(){const hash=["python","ruby","bash"].includes(lang);
 const code=cm.getValue().replace(hash?/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g:/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g," ");
 return /\bcin\s*>>|getline\s*\(|scanf\s*\(|getchar\s*\(|\binput\s*\(|new Scanner|BufferedReader|readline|\bgets\b|^\s*read\s|STDIN|fmt\.Scan|read_line/m.test(code)}
-const stdin=()=>$("term").hidden?"":$("in").value.split(";").map(x=>x.trim()).join("\n");
+const STEP=["c","cpp","python","java","bash"];let inputs=[],prevOut="",screen="";
+const stdin=()=>inputs.map(x=>x+"\n").join("");
+const ask_=()=>{$("in").hidden=false;$("in").value="";$("in").focus();$("console").scrollTop=1e9};
 async function runSQL(){$("out").textContent="Exécution...";
 try{if(!window.initSqlJs)await new Promise((ok,ko)=>document.head.append(Object.assign(document.createElement("script"),{src:"vendor/sql/sql-wasm.js",onload:ok,onerror:ko})));
 const SQL=await initSqlJs({locateFile:f=>"vendor/sql/"+f}),db=new SQL.Database();
@@ -38,14 +40,19 @@ const res=db.exec(cm.getValue().replace(/\b(DATE|TIMESTAMP)\s+('[^']*')/gi,"$2")
 $("out").textContent=res.map(r=>[r.columns,...r.values].map(x=>x.join(" | ")).join("\n")).join("\n\n")||"Instructions exécutées.";$("status").textContent="✓ SQL exécuté (moteur SQLite, pas Oracle)"}
 catch(e){$("out").textContent="Erreur SQL : "+(e.message||"moteur non chargé");$("status").textContent="✗ Erreur détectée"}}
 async function run(){clearTimeout(timer);seq++;refresh();if(!lang)return $("out").textContent="Langage non reconnu : choisissez-le dans la liste, ou ajoutez un shebang (#!/bin/bash).";if(lang=="csharp")return $("out").textContent="C# : coloration seulement, pas d’exécution.";if(lang=="html")return $("web").srcdoc=cm.getValue();
-const reads=needsInput();$("term").hidden=!reads;
-if(reads&&!$("in").value.trim()){$("out").textContent="Le programme attend une saisie ↓";return $("in").focus()}if(lang=="sql")return runSQL();$("out").textContent="Exécution...";$("run").disabled=true;
-try{const d=await call("run");mark(d);$("out").textContent=(stdin()?"› "+$("in").value+"\n":"")+(d.output||"(aucune sortie)")}catch(e){$("out").textContent=e.message}$("run").disabled=false}
+inputs=[];prevOut="";screen="";$("in").hidden=true;$("in").value="";
+if(needsInput()&&!STEP.includes(lang)){$("out").textContent="Tapez chaque saisie puis Entrée ; Entrée sur une ligne vide pour lancer.\n";return ask_()}
+return execute()}
+async function execute(){if(lang=="sql")return runSQL();$("out").textContent="Exécution...";$("run").disabled=true;
+try{const d=await call("run");mark(d);const out=d.output||"";screen+=out.startsWith(prevOut)?out.slice(prevOut.length):"\n"+out;prevOut=out;$("out").textContent=screen||(d.waiting?"":"(aucune sortie)");
+if(d.waiting)ask_();else{$("in").hidden=true;$("out").textContent+="\n— programme terminé —"}$("console").scrollTop=1e9}catch(e){$("out").textContent=e.message}$("run").disabled=false}
 cm.on("change",()=>{set("kerai-ide-code",cm.getValue());refresh();$("status").textContent="";seq++;clearTimeout(timer);timer=setTimeout(check,1200)});
 const theme=d=>{document.documentElement.classList.toggle("dark",d);cm.setOption("theme",d?"monokai":"default");set("kerai-ide-dark",d)};
 theme(get("kerai-ide-dark",get("kerai-theme","")=="dark"));$("dark").onclick=()=>theme(!get("kerai-ide-dark"));
 $("split").onpointerdown=e=>e.target.setPointerCapture(e.pointerId);$("split").onpointermove=e=>{if($("split").hasPointerCapture(e.pointerId)){$("left").style.width=Math.min(85,Math.max(20,e.clientX/innerWidth*100))+"%";cm.refresh()}};
-$("lang").onchange=()=>{refresh();check()};$("run").onclick=run;$("in").onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();run()}};cm.on("change",()=>{if(!needsInput()){$("term").hidden=true;$("in").value=""}});$("open").onchange=async e=>{const f=e.target.files[0];if(!f||f.size>100000)return;filename=f.name;set("kerai-ide-file",filename);$("lang").value="";cm.setValue(await f.text());refresh();e.target.value=""};
+$("lang").onchange=()=>{refresh();check()};$("run").onclick=run;$("in").onkeydown=e=>{if(e.key!="Enter"||$("run").disabled)return;e.preventDefault();const v=$("in").value;$("in").hidden=true;
+if(!STEP.includes(lang)&&!v){return execute()}inputs.push(v);screen+=v+"\n";$("out").textContent+=v+"\n";STEP.includes(lang)?execute():ask_()};
+$("console").onclick=()=>{if(!$("in").hidden&&!getSelection().toString())$("in").focus()};cm.on("change",()=>{$("in").hidden=true});$("open").onchange=async e=>{const f=e.target.files[0];if(!f||f.size>100000)return;filename=f.name;set("kerai-ide-file",filename);$("lang").value="";cm.setValue(await f.text());refresh();e.target.value=""};
 cm.on("change",()=>{if(!cm.getValue()){filename="";set("kerai-ide-file","")}});
 const old=get("kerai-ide-"+get("kerai-ide-lang","python"),"");cm.setValue(get("kerai-ide-code",old||'#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Bonjour" << endl;\n}'));refresh();
 </script></html>
