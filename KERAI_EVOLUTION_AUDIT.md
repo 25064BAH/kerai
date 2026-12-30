@@ -24,3 +24,9 @@ Limite de l'audit : `memory/`, `memory.html` et `requirements.txt` n'ont pas ét
 - Non audité faute de fichiers : `memory/`, `memory.html`, `requirements.txt`.
 - Restent : dictée multilingue et voix (phase 3) ; champs de réponse et progression (4) ; filières SupNum (5) ; RAG et mémoire (6) ; projets et Studio (7) ; visualisations (8) ; performances, comptes et sécurité (9) ; documentation et tests complets (10).
 - Risques : pas de comptes utilisateurs ni d'isolation ; exécution locale sans bac à sable ; messages d'erreur encore techniques.
+
+## Moteur d'intelligence (v14)
+
+- Faiblesses trouvées : documents tronqués à 8 000 caractères puis oubliés ; aucun calcul ni contrôle réel.
+- Fait : découpage par sections, BM25 avec notions liées et reclassement, mémoire des documents de la discussion, calculatrice, contrôle de syntaxe Python, indicateur de transparence.
+- Non fait : recherche sémantique (embeddings), OCR, vérification des faits, comparaison de sources, mémoire long terme, jeu d'évaluation du modèle (seule la recherche est testée).

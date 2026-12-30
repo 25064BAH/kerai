@@ -8,7 +8,7 @@ from flask import Flask, Response, jsonify, request, stream_with_context
 from flask_cors import CORS
 from llm_client import LLMClient
 import config
-from core import online
+from core import online, reasoning
 from core import context_manager
 from api.file_routes import files_api
 from api.code_routes import code_api
@@ -46,7 +46,7 @@ register_web(app)
 
 @app.get("/api/health")
 def health():
-    return jsonify({"version": "v13", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
+    return jsonify({"version": "v14", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
 
 
 def _clean_history():
@@ -57,6 +57,7 @@ def _clean_history():
     history = payload.get("messages")
     if not isinstance(history, list):
         return []
+    history, request.environ["kerai.info"] = reasoning.prepare(history)
     cleaned, size = [], 0
     for item in reversed(history[-30:]):
         if not isinstance(item, dict):
@@ -100,10 +101,16 @@ def chat_stream():
             lines = [{"error": f"Erreur du modèle IA : {exc}"}]
         return Response("".join(json.dumps(x) + "\n" for x in lines), mimetype="application/x-ndjson")
 
+    info = request.environ.get("kerai.info", {})
+
     def generate():
         try:
+            answer = ""
             for piece in llm.stream_teacher(history):
+                answer += piece
                 yield json.dumps({"t": piece}) + "\n"
+            if note := reasoning.report(info, answer):
+                yield json.dumps({"t": note}) + "\n"
             yield json.dumps({"done": True}) + "\n"
         except Exception as exc:
             yield json.dumps({"error": f"Erreur du modèle IA : {exc}"}) + "\n"

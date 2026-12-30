@@ -104,6 +104,7 @@ button:hover,.btn:hover,a.card:hover{transform:translateY(-1px)}.view,#landing{a
 .a p,.a li,.a td{unicode-bidi:plaintext}.sign{text-align:center;font-size:13px;opacity:.6;margin-top:32px}
 .quiz{border-left:3px solid var(--p);padding:4px 12px;margin:12px 0}.quiz textarea{width:100%;box-sizing:border-box;display:block;margin:6px 0}.pic{margin:12px 0}.pic img{width:100%;max-width:640px;background:#fff;border-radius:10px}
 .cat details{width:100%}.cat summary{cursor:pointer;font-weight:600;padding:6px 0}.cat button{margin:3px}.cat h4{margin:8px 0 2px}
+.verif{font-size:12px;opacity:.7;margin-top:8px}
 </style>
 <link rel="stylesheet" href="vendor/katex/katex.min.css"><script src="vendor/katex/katex.min.js"></script></head>
 <body>
@@ -252,10 +253,10 @@ document.addEventListener("click",e=>{const a=e.target.closest("[data-acc]")?.da
 document.addEventListener("keydown",e=>{if(e.key=="Escape")$("#amenu").hidden=true});
 $("#file").onchange=$("#folder").onchange=e=>{const list=[...e.target.files];e.target.value="";addFiles(list)};
 async function addFiles(list){if(!list.length)return;
-const body=new FormData();list.forEach(f=>body.append("files",f,f.webkitRelativePath||f.name));$("#state").textContent="Lecture des fichiers...";
+const body=new FormData();list.forEach(f=>body.append("files",f,f.webkitRelativePath||f.name));body.append("max","60000");$("#state").textContent="Lecture des fichiers...";
 try{if(list.reduce((n,f)=>n+f.size,0)>9.5e6)throw Error("10 Mo maximum par envoi.");
 const r=await fetch(API+"/api/extract",{method:"POST",body}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur serveur "+r.status);
-let used=files.reduce((n,f)=>n+f.text.length,0);for(const f of d.files){if(used+f.text.length>8000){d.errors.push(f.name+" : limite de texte atteinte");continue}used+=f.text.length;files.push({name:f.name,size:f.text.length,text:f.text})}
+let used=files.reduce((n,f)=>n+f.text.length,0);for(const f of d.files){if(used+f.text.length>60000){d.errors.push(f.name+" : limite de texte atteinte");continue}used+=f.text.length;files.push({name:f.name,size:f.text.length,text:f.text})}
 $("#state").textContent="";if(d.errors.length)alert(d.errors.slice(0,8).join("\n"))}catch(x){$("#state").textContent="";alert("Ajout impossible : "+x.message)}sync()}
 $("#input").oninput=sync;$("#cfg").onclick=()=>$("#settings").showModal();
 document.addEventListener("click",e=>{const d=e.target.closest("button")?.dataset;if(!d)return;

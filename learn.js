@@ -12,7 +12,7 @@
   };
   md = text => {
     const blocks = [];
-    const rest = text.replace(/```question[^\n]*\n([\s\S]*?)```|```(?:svg|xml|html)?[^\n]*\n(\s*<svg[\s\S]*?<\/svg>)\s*```/g,
+    const rest = text.replace(/```verif\n([\s\S]*?)```/g, (m, v) => "\u0003" + (blocks.push(`<details class="verif"><summary>Comment cette réponse a été préparée</summary>${v.trim().split("\n").map(esc).join("<br>")}</details>`) - 1) + "\u0003").replace(/```question[^\n]*\n([\s\S]*?)```|```(?:svg|xml|html)?[^\n]*\n(\s*<svg[\s\S]*?<\/svg>)\s*```/g,
       (m, q, svg) => "\u0003" + (blocks.push(q ? field(q.trim()) : picture(svg.trim())) - 1) + "\u0003");
     return base(rest).replace(/\u0003(\d+)\u0003/g, (m, i) => blocks[i]);
   };
