@@ -13,7 +13,7 @@ namespace { struct KeraiBuf : std::streambuf { std::streambuf* src;
 '''
 SCAN = r'''#include <stdio.h>
 #include <stdlib.h>
-static int kerai_read(int r){ if (r == EOF) { printf("\006WAIT"); fflush(stdout); exit(0); } return r; }
+__attribute__((unused)) static int kerai_read(int r){ if (r == EOF) { printf("\006WAIT"); fflush(stdout); exit(0); } return r; }
 #define scanf(...) kerai_read(scanf(__VA_ARGS__))
 '''
 BASH = "read(){ builtin read \"$@\" || { printf '\\006WAIT'; exit 0; }; }\n"
@@ -23,7 +23,7 @@ LANGS = ("c", "cpp", "python", "java", "bash")
 
 def instrument(lang: str, source: str) -> str:
     if lang == "cpp":
-        return CPP + SCAN + '#line 1\n' + source
+        return CPP + (SCAN if "scanf" in source else "") + '#line 1\n' + source
     if lang == "c":
         return SCAN + '#line 1\n' + source
     if lang == "bash":

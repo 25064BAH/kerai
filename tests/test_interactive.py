@@ -18,3 +18,10 @@ def test_terminal_pas_a_pas():
         assert first["waiting"] and first["output"] == "x ? ", (lang, first)
         second = step(lang, source, "4\n")
         assert not second["waiting"] and second["output"].strip() == "x ? 8", (lang, second)
+
+
+def test_aucun_avertissement_ajoute():
+    result = step("cpp", "#include <iostream>\nint main(){std::cout << 10;}", "")
+    assert result["output"] == "10", result
+    result = step("c", '#include <stdio.h>\nint main(){printf("10");}', "")
+    assert result["output"] == "10", result

@@ -49,7 +49,7 @@ register_web(app)
 
 @app.get("/api/health")
 def health():
-    return jsonify({"version": "v18", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
+    return jsonify({"version": "v19", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
 
 
 def _clean_history():
