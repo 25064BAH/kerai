@@ -5,7 +5,6 @@ import threading
 import requests
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, request, stream_with_context
-from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from flask_cors import CORS
 from llm_client import LLMClient
 import config
@@ -26,28 +25,8 @@ load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 10_000_000
 CORS(app)
 llm = LLMClient()
-
-
-def _failure(message: str, exc: Exception, status: int):
-    request_id = uuid4().hex[:12]
-    logging.error("request_id=%s %s", request_id, type(exc).__name__,
-                  exc_info=(type(exc), exc, exc.__traceback__))
-    return jsonify({"error": message, "request_id": request_id}), status
-
-
-@app.errorhandler(Exception)
-def unexpected_error(exc):
-    if isinstance(exc, HTTPException):
-        return exc
-    return _failure("Une erreur interne est survenue. Réessayez ou contactez l’administrateur.", exc, 500)
-
-
-@app.errorhandler(RequestEntityTooLarge)
-def request_too_large(exc):
-    return jsonify({"error": "La requête dépasse la limite de 10 Mo."}), 413
 # En ligne, ~/.kerai devient /tmp/.kerai (temporaire). MEMORY_ENABLED=0 coupe la mémoire.
 if config.SERVERLESS:
     os.environ["HOME"] = "/tmp"
@@ -67,7 +46,7 @@ register_web(app)
 
 @app.get("/api/health")
 def health():
-    return jsonify({"version": "v11", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
+    return jsonify({"version": "v12", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
 
 
 def _clean_history():
@@ -105,7 +84,7 @@ def chat():
     try:
         return jsonify({"reply": llm.ask_teacher(history)})
     except requests.RequestException as exc:
-        return _failure("Le service IA est temporairement indisponible.", exc, 502)
+        return jsonify({"error": f"Erreur de communication avec le LLM : {exc}"}), 502
 
 
 @app.post("/api/chat/stream")
@@ -118,9 +97,7 @@ def chat_stream():
         try:
             lines = [{"t": online.answer(history)}, {"done": True}]
         except Exception as exc:
-            request_id = uuid4().hex[:12]
-            logging.exception("request_id=%s échec du chat serverless", request_id)
-            lines = [{"error": "Le service IA est temporairement indisponible.", "request_id": request_id}]
+            lines = [{"error": f"Erreur du modèle IA : {exc}"}]
         return Response("".join(json.dumps(x) + "\n" for x in lines), mimetype="application/x-ndjson")
 
     def generate():
@@ -129,9 +106,7 @@ def chat_stream():
                 yield json.dumps({"t": piece}) + "\n"
             yield json.dumps({"done": True}) + "\n"
         except Exception as exc:
-            request_id = uuid4().hex[:12]
-            logging.exception("request_id=%s échec du streaming IA", request_id)
-            yield json.dumps({"error": "Le service IA est temporairement indisponible.", "request_id": request_id}) + "\n"
+            yield json.dumps({"error": f"Erreur du modèle IA : {exc}"}) + "\n"
 
     return Response(
         stream_with_context(generate()),
@@ -160,7 +135,7 @@ def export_file():
     try:
         file_path = generate_export(fmt, title, content, EXPORT_DIR, base_name)
     except Exception as exc:
-        return _failure("La génération du fichier a échoué. Réessayez.", exc, 500)
+        return jsonify({"error": f"Échec de génération du fichier : {exc}"}), 500
 
     return jsonify(
         {
@@ -185,11 +160,3 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", "5000"))
     threading.Thread(target=llm.warm_up, daemon=True).start()
     app.run(host="127.0.0.1", port=port, debug=False, threaded=True)
-    
-@app.route('/kerai-logo.png')
-def get_kerai_logo():
-    return send_from_directory(
-        app.root_path,
-        'kerai-logo.png',
-        mimetype='image/png'
-    )    

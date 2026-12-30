@@ -1,10 +1,13 @@
 """Sert l'interface et protège l'accès quand KerAI est partagé par un tunnel."""
+import hmac
+import os
 from pathlib import Path
-from flask import abort, request, send_from_directory
+from flask import abort, jsonify, request, send_from_directory, Response
+import config
 
 ROOT = Path(__file__).resolve().parent.parent
 # Liste stricte : .env, le code Python et les données ne sont jamais servis
-PAGES = {"smart_input.js", "language_detector.js", "index.html", "ide.html", "projets.html", "memory.html", "background.js", "voice.js", "sw.js",
+PAGES = {"render.js", "smart_input.js", "language_detector.js", "index.html", "ide.html", "projets.html", "memory.html", "background.js", "voice.js", "sw.js",
          "manifest.webmanifest", "kerai.png", "icon-192.png", "icon-512.png", "logo-dark.png",
          "logo-light.png", "mascot-blue.png", "mascot-green.png", "mascot-frame.png"}
 SHARED_API = ("/api/health", "/api/chat", "/api/extract", "/api/export", "/api/diag", "/api/code/", "/api/chart", "/api/vision")
@@ -20,9 +23,15 @@ def register_web(app):
     def guard():
         if is_local() or request.method == "OPTIONS":
             return None
+        code = os.getenv("ACCESS_CODE", "")
+        if not code:
+            abort(403)
+        auth = request.authorization
+        if not auth or not hmac.compare_digest((auth.password or "").encode(), code.encode()):
+            return Response("Mot de passe requis.", 401, {"WWW-Authenticate": 'Basic realm="KerAI"'})
         path = request.path
         if path.startswith("/api/") and not path.startswith(SHARED_API):
-            abort(403)  # les routes privees restent reservees a l'interface locale
+            abort(403)  # la mémoire reste réservée à ce PC
         return None
 
     @app.get("/")
