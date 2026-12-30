@@ -8,7 +8,9 @@ from flask import Flask, Response, jsonify, request, stream_with_context
 from flask_cors import CORS
 from llm_client import LLMClient
 import config
-from core import online, reasoning
+from core import online, reasoning, quiz
+from api import learn_routes
+import time
 from core import context_manager
 from api.file_routes import files_api
 from api.code_routes import code_api
@@ -41,12 +43,13 @@ app.register_blueprint(code_api)
 app.register_blueprint(diag_api)
 app.register_blueprint(chart_api)
 app.register_blueprint(vision_api)
+app.register_blueprint(learn_routes.create(llm))
 register_web(app)
 
 
 @app.get("/api/health")
 def health():
-    return jsonify({"version": "v14", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
+    return jsonify({"version": "v15", "serverless": config.SERVERLESS, "status": "ok", "model": llm.model, "provider": llm.provider})
 
 
 def _clean_history():
@@ -104,6 +107,16 @@ def chat_stream():
     info = request.environ.get("kerai.info", {})
 
     def generate():
+        # demande de quiz : la carte est créée sans le modèle, avec le nombre exact de questions
+        last = history[-1]["content"]
+        number = quiz.detect(last)
+        if number:
+            card = {"id": int(time.time() * 1000), "n": number, "sujet": last.split("\n\n")[0][:300],
+                    "niveau": last.partition("(Niveau : ")[2].split(".")[0] or "Auto",
+                    "cours": last.partition("Fichier joint, passages utiles")[2][:3500].replace("```", "")}
+            yield json.dumps({"t": "```quiz\n" + json.dumps(card, ensure_ascii=False) + "\n```"}) + "\n"
+            yield json.dumps({"done": True}) + "\n"
+            return
         try:
             answer = ""
             for piece in llm.stream_teacher(history):

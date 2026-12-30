@@ -96,7 +96,17 @@ def prepare(history: list) -> tuple[list, list[str]]:
         if sum(map(len, files.values())) <= BUDGET:
             chosen = passages
         else:  # sans mot commun (« résume »), on prend le début
-            chosen = search(question, passages) or passages[: BUDGET // CHUNK]
+            query = question
+            if re.search(r"corrig|r[eé]sou|exercice|\btd\b|\btp\b", question, re.I):
+                # le plus petit fichier est l'énoncé : ses mots servent à retrouver la méthode dans le cours
+                exercise = min(files, key=lambda k: len(files[k]))
+                if len(files) > 1 and len(files[exercise]) <= BUDGET // 2:
+                    own = chunks(exercise, files[exercise])
+                    rest = [p for p in passages if p["file"] != exercise]
+                    chosen = own + search(question + " " + files[exercise], rest, BUDGET - len(files[exercise]))
+                    passages = []
+            if passages:
+                chosen = search(query, passages) or passages[: BUDGET // CHUNK]
         used = [f"{p['file']} §{p['n']}" + (f" ({p['title']})" if p["title"] else "") for p in chosen]
         context = "\n\n".join(f"[{p['file']} §{p['n']}] {p['title']}\n{p['text']}" for p in chosen)
         cleaned[-1]["content"] += ("\n\nFichier joint, passages utiles (cite leurs références entre crochets ; "
