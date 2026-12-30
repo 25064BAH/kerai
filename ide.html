@@ -25,7 +25,13 @@ async function call(action){const r=await fetch(API+"/api/code/"+action,{method:
 function mark(d){marks.forEach(n=>cm.removeLineClass(n,"background","bad"));marks=[];$("status").textContent=d.ok?"✓ Aucune erreur détectée":"✗ Erreur détectée";if(d.ok)return;
 for(const m of d.output.matchAll(/(?:\.(?:py|js|c|cc|cpp|java|php|rb|go|rs)"?(?::|, line )|on line )(\d+)/g))marks.push(cm.addLineClass(m[1]-1,"background","bad"))}
 async function check(){const n=++seq;if(lang=="html"){$("web").srcdoc=cm.getValue();return}if(!lang||!cm.getValue().trim()||lang=="csharp"||location.port!="8000")return;try{const d=await call("check");if(n!=seq)return;mark(d);$("out").textContent=d.ok?"":d.output}catch(e){$("status").textContent=e.message}}
-async function run(){clearTimeout(timer);seq++;refresh();if(!lang)return $("out").textContent="Langage non reconnu : choisissez-le dans la liste, ou ajoutez un shebang (#!/bin/bash).";if(lang=="csharp")return $("out").textContent="C# : coloration seulement, pas d’exécution.";if(lang=="html")return $("web").srcdoc=cm.getValue();$("out").textContent="Exécution...";$("run").disabled=true;
+async function runSQL(){$("out").textContent="Exécution...";
+try{if(!window.initSqlJs)await new Promise((ok,ko)=>document.head.append(Object.assign(document.createElement("script"),{src:"vendor/sql/sql-wasm.js",onload:ok,onerror:ko})));
+const SQL=await initSqlJs({locateFile:f=>"vendor/sql/"+f}),db=new SQL.Database();
+const res=db.exec(cm.getValue().replace(/\b(DATE|TIMESTAMP)\s+('[^']*')/gi,"$2"));db.close();
+$("out").textContent=res.map(r=>[r.columns,...r.values].map(x=>x.join(" | ")).join("\n")).join("\n\n")||"Instructions exécutées.";$("status").textContent="✓ SQL exécuté (moteur SQLite, pas Oracle)"}
+catch(e){$("out").textContent="Erreur SQL : "+(e.message||"moteur non chargé");$("status").textContent="✗ Erreur détectée"}}
+async function run(){clearTimeout(timer);seq++;refresh();if(!lang)return $("out").textContent="Langage non reconnu : choisissez-le dans la liste, ou ajoutez un shebang (#!/bin/bash).";if(lang=="csharp")return $("out").textContent="C# : coloration seulement, pas d’exécution.";if(lang=="html")return $("web").srcdoc=cm.getValue();if(lang=="sql")return runSQL();$("out").textContent="Exécution...";$("run").disabled=true;
 try{const d=await call("run");mark(d);$("out").textContent=d.output||"(aucune sortie)"}catch(e){$("out").textContent=e.message}$("run").disabled=false}
 cm.on("change",()=>{set("kerai-ide-code",cm.getValue());refresh();$("status").textContent="";seq++;clearTimeout(timer);timer=setTimeout(check,1200)});
 const theme=d=>{document.documentElement.classList.toggle("dark",d);cm.setOption("theme",d?"monokai":"default");set("kerai-ide-dark",d)};
