@@ -28,7 +28,7 @@
   const picture = p => `<div class="gen" data-prompt="${enc(p)}">${images.has(p) ? `<img src="${images.get(p)}" alt="${esc(p)}"><br><a href="${images.get(p)}" download="kerai.jpg">Télécharger</a> ` : ""}<button type="button" data-gen>${images.has(p) ? "Refaire" : "🎨 Générer l’image"}</button> <span></span></div>`;
   md = text => {
     const blocks = [];
-    const rest = text.replace(/```(quiz|image)\n([\s\S]*?)```/g, (m, kind, body) => {
+    const rest = text.replace(/```[ \t]*(quiz|image)\b[^\n]*\n([\s\S]*?)(?:```|$)/g, (m, kind, body) => {
       try { return "\u0004" + (blocks.push(kind === "quiz" ? card(JSON.parse(body)) : picture(body.trim())) - 1) + "\u0004"; } catch { return m; }
     });
     return base(rest).replace(/\u0004(\d+)\u0004/g, (m, i) => blocks[i]);
@@ -55,5 +55,10 @@
     s.score += ok; s.level = Math.max(1, Math.min(5, s.level + (ok ? 1 : -1)));
     s.done.push({ question: s.q.question, concept: s.q.concept, ok }); s.end = Date.now(); show();
   });
+  const tried = new Set(), auto = () => {
+    const last = [...document.querySelectorAll("#chat .a")].pop();
+    last?.querySelectorAll(".gen").forEach(box => { const p = box.dataset.prompt; if (!tried.has(p) && !images.has(decodeURIComponent(p)) && !busy) { tried.add(p); box.querySelector("[data-gen]").click(); } });
+  };
+  new MutationObserver(auto).observe(document.getElementById("chat"), { childList: true, subtree: true });
   if (cur) chat();
 })();

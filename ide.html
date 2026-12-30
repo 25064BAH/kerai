@@ -5,10 +5,11 @@ header{display:flex;gap:8px;flex-wrap:wrap;padding:8px;border-bottom:1px solid v
 main{flex:1;display:flex;min-height:0}#left{width:60%;min-width:0;display:flex;flex-direction:column}.CodeMirror{flex:1;height:0;font-size:15px}
 #split{width:5px;background:var(--bd);cursor:ew-resize;position:relative;touch-action:none;z-index:5}#split::after{content:"";position:absolute;top:50%;left:-6px;width:17px;height:17px;background:#a6e22e;transform:rotate(45deg)}
 #right{flex:1;display:flex;flex-direction:column;min-width:0}pre{flex:1;margin:0;padding:12px;overflow:auto;white-space:pre-wrap}iframe{flex:2;border:0;background:#fff}#in{height:60px;background:var(--bg);color:inherit;border:0;border-top:1px solid var(--bd);padding:8px}
-.bad{background:#f9267244!important}#status{font-size:13px}</style>
+.bad{background:#f9267244!important}#status{font-size:13px}#inl{padding:8px 12px 0;font-size:13px}#right #in{flex:none;height:80px;margin:6px 12px;border:2px solid #a6e22e;border-radius:8px;background:transparent;color:inherit}
+</style>
 <header><a href="index.html#tuteur">← KerAI</a><span><style>.lg{height:30px;vertical-align:middle}.lg.d,[data-theme=dark] .lg.l,.dark .lg.l{display:none}[data-theme=dark] .lg.d,.dark .lg.d{display:inline}</style><img class="lg l" src="logo-light.png" alt="KerAI"><img class="lg d" src="logo-dark.png" alt="KerAI"> <b>Studio</b></span><select id="lang" aria-label="Langage"></select><label>📂 Ouvrir<input type="file" id="open" hidden></label><button id="run">▶ Exécuter</button><button id="dark">◐ Thème</button><span id="status" role="status"></span></header>
-<main><div id="left"><textarea id="code"></textarea><textarea id="in" placeholder="Entrées du programme, une par ligne" aria-label="Entrées"></textarea></div><div id="split" title="Glisser pour redimensionner"></div>
-<div id="right"><iframe id="web" sandbox="allow-scripts" title="Aperçu" hidden></iframe><pre id="out" aria-live="polite"></pre></div></main>
+<main><div id="left"><textarea id="code"></textarea></div><div id="split" title="Glisser pour redimensionner"></div>
+<div id="right"><label for="in" id="inl">⌨ Vos saisies pour le programme (une valeur par ligne)</label><textarea id="in" placeholder="Exemple :&#10;5"></textarea><iframe id="web" sandbox="allow-scripts" title="Aperçu" hidden></iframe><pre id="out" aria-live="polite"></pre></div></main>
 <script>
 const back=document.querySelector('a[href="index.html#tuteur"]');if(self!==top)back.hidden=true;else back.onclick=e=>{if(document.referrer.startsWith(location.origin)){e.preventDefault();history.back()}};
 const $=id=>document.getElementById(id),API=location.port=="8000"||location.protocol=="file:"?"http://127.0.0.1:5000":location.origin;
@@ -31,7 +32,8 @@ const SQL=await initSqlJs({locateFile:f=>"vendor/sql/"+f}),db=new SQL.Database()
 const res=db.exec(cm.getValue().replace(/\b(DATE|TIMESTAMP)\s+('[^']*')/gi,"$2"));db.close();
 $("out").textContent=res.map(r=>[r.columns,...r.values].map(x=>x.join(" | ")).join("\n")).join("\n\n")||"Instructions exécutées.";$("status").textContent="✓ SQL exécuté (moteur SQLite, pas Oracle)"}
 catch(e){$("out").textContent="Erreur SQL : "+(e.message||"moteur non chargé");$("status").textContent="✗ Erreur détectée"}}
-async function run(){clearTimeout(timer);seq++;refresh();if(!lang)return $("out").textContent="Langage non reconnu : choisissez-le dans la liste, ou ajoutez un shebang (#!/bin/bash).";if(lang=="csharp")return $("out").textContent="C# : coloration seulement, pas d’exécution.";if(lang=="html")return $("web").srcdoc=cm.getValue();if(lang=="sql")return runSQL();$("out").textContent="Exécution...";$("run").disabled=true;
+async function run(){clearTimeout(timer);seq++;refresh();if(!lang)return $("out").textContent="Langage non reconnu : choisissez-le dans la liste, ou ajoutez un shebang (#!/bin/bash).";if(lang=="csharp")return $("out").textContent="C# : coloration seulement, pas d’exécution.";if(lang=="html")return $("web").srcdoc=cm.getValue();
+if(/\bcin\s*>>|getline\s*\(|scanf\s*\(|\binput\s*\(|new Scanner|BufferedReader|readline|\bgets\b|^\s*read\s|STDIN|fmt\.Scan|read_line/m.test(cm.getValue())&&!$("in").value.trim()){$("out").textContent="Ce programme attend une saisie. Tapez vos valeurs ci-dessus (une par ligne), puis cliquez sur Exécuter.";return $("in").focus()}if(lang=="sql")return runSQL();$("out").textContent="Exécution...";$("run").disabled=true;
 try{const d=await call("run");mark(d);$("out").textContent=d.output||"(aucune sortie)"}catch(e){$("out").textContent=e.message}$("run").disabled=false}
 cm.on("change",()=>{set("kerai-ide-code",cm.getValue());refresh();$("status").textContent="";seq++;clearTimeout(timer);timer=setTimeout(check,1200)});
 const theme=d=>{document.documentElement.classList.toggle("dark",d);cm.setOption("theme",d?"monokai":"default");set("kerai-ide-dark",d)};

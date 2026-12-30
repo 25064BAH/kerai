@@ -6,8 +6,28 @@ import statistics
 TYPES = ("barres", "barres horizontales", "courbes", "aires", "circulaire", "histogramme", "nuage", "boxplot", "heatmap")
 
 
+ALIASES = (("horizontal", "barres horizontales"), ("histo", "histogramme"), ("circul", "circulaire"), ("camembert", "circulaire"),
+           ("pie", "circulaire"), ("nuage", "nuage"), ("scatter", "nuage"), ("box", "boxplot"), ("moustache", "boxplot"),
+           ("heat", "heatmap"), ("aire", "aires"), ("area", "aires"), ("courbe", "courbes"), ("line", "courbes"), ("ligne", "courbes"))
+
+
+def normalize(kind) -> str:
+    """Accepte les variantes écrites par le modèle ; barres par défaut."""
+    name = str(kind or "").strip(" *`.").lower()
+    if name in TYPES:
+        return name
+    return next((value for key, value in ALIASES if key in name), "barres")
+
+
 def parse(text: str):
     """Première ligne : en-têtes. Ensuite : étiquette puis une ou plusieurs valeurs."""
+    plain = text.strip().strip("[]")
+    if plain and all(c in "0123456789.,;- \n\t" for c in plain):  # simple liste de nombres
+        values = [v for v in plain.replace(";", ",").replace("\n", ",").split(",") if v.strip()]
+        text = "n;Valeur\n" + "\n".join(f"{i};{v.strip()}" for i, v in enumerate(values, 1))
+    lines = text.strip().split("\n")
+    if lines and not any(c in lines[0] for c in ";,\t"):  # une seule colonne : on numérote
+        text = "\n".join([f"n;{lines[0]}"] + [f"{i};{v}" for i, v in enumerate(lines[1:], 1)])
     sep = ";" if ";" in text else "\t" if "\t" in text else ","
     rows = [r for r in csv.reader(io.StringIO(text.strip()), delimiter=sep) if any(r)]
     if len(rows) < 2 or len(rows[0]) < 2 or len(rows) > 501 or len(rows[0]) > 11:
@@ -42,8 +62,9 @@ def stats(names, series) -> list[dict]:
 
 
 def draw(kind: str, text: str, title: str = "", xlabel: str = "", ylabel: str = "", fmt: str = "png") -> bytes:
-    if kind not in TYPES or fmt not in ("png", "svg", "pdf"):
-        raise ValueError("type ou format inconnu")
+    kind = normalize(kind)
+    if fmt not in ("png", "svg", "pdf"):
+        raise ValueError("format inconnu")
     names, labels, series = parse(text)
     from matplotlib.figure import Figure
     fig = Figure(figsize=(9, 5.5), layout="constrained")

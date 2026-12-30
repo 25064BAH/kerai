@@ -312,7 +312,7 @@ files.push({name:(f.name||"photo.jpg")+" (lu dans l'image)",size:d.text.length,t
 document.addEventListener("click",e=>{const k=e.target.closest("[data-img]")?.dataset.img;if(k)photo(k=="cam")});
 // graphiques dans la discussion
 const mdBase=md,pics=new Map();
-md=t=>{const specs=[];return mdBase(t.replace(/```graphique\n([\s\S]*?)```/g,(m,b)=>"\u0002"+(specs.push(b)-1)+"\u0002")).replace(/\u0002(\d+)\u0002/g,(m,i)=>`<div class="gr" data-spec="${encodeURIComponent(specs[i])}">Création du graphique...</div>`)};
+md=t=>{const specs=[];return mdBase(t.replace(/```[ \t]*graphique\b[^\n]*\n([\s\S]*?)```/g,(m,b)=>"\u0002"+(specs.push(b)-1)+"\u0002")).replace(/\u0002(\d+)\u0002/g,(m,i)=>`<div class="gr" data-spec="${encodeURIComponent(specs[i])}">Création du graphique...</div>`)};
 const chartBlob=async(spec,format)=>{const body={format,data:[]};for(const line of spec.trim().split("\n")){const m=line.match(/^(type|titre|x|y)\s*:\s*(.*)$/i);if(m&&!body.data.length)body[{type:"type",titre:"title",x:"xlabel",y:"ylabel"}[m[1].toLowerCase()]]=m[2].trim();else if(line.trim())body.data.push(line)}body.data=body.data.join("\n");
 const r=await fetch(API+"/api/chart",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"Erreur serveur "+r.status);return URL.createObjectURL(await r.blob())};
 const drawCharts=()=>$$("#chat .gr:not([data-done])").forEach(async el=>{el.dataset.done=1;const spec=decodeURIComponent(el.dataset.spec);
